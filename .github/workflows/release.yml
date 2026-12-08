@@ -74,7 +74,8 @@ jobs:
           $env:Path += ";$env:USERPROFILE\.dotnet\tools"
           New-Item -ItemType Directory -Force dist | Out-Null
           $stage = (Resolve-Path stage).Path
-          wix build packaging/windows/iris.wxs -arch x64 -d "Version=$env:VERSION" -d "StageDir=$stage" -o "dist/iris-$env:VERSION-x64.msi"
+          # The debugging database (.wixpdb) goes outside dist/, so it isn't published with the installer.
+          wix build packaging/windows/iris.wxs -arch x64 -d "Version=$env:VERSION" -d "StageDir=$stage" -pdb "$env:RUNNER_TEMP\iris.wixpdb" -o "dist/iris-$env:VERSION-x64.msi"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path stage/* -DestinationPath "dist/iris-$env:VERSION-windows-x64.zip"
 
