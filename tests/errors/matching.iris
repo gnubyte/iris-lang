@@ -1,0 +1,28 @@
+# expect: E0340, E0341
+enum Light:
+    Red
+    Yellow
+    Green(seconds: int)
+
+def name(l: Light) -> str:
+    match l:
+        case Red:
+            return "red"
+        case Green(s):
+            return f"green {s}"
+
+def bad(l: Light, r: Result[int], n: int) -> int:
+    match l:
+        case Purple:
+            return 0
+        case _:
+            pass
+    match n:
+        case 1:
+            return 1
+    match r:
+        case Ok(v):
+            return v
+        case Err(e):
+            return 0
+    return 2

@@ -1,0 +1,108 @@
+# What the ahead-of-time WebAssembly backend does not compile yet.
+#
+#     iris build tests/wasm_backend/unsupported.iris --target wasm
+#
+# must name every function below except `doubled` and `tripled`, each with its reason, and
+# must still build those two. Nothing here may be compiled "approximately".
+
+class Point:
+    x: float
+    y: float
+
+enum Shape:
+    Circle(r: float)
+    Square(side: float)
+
+LIMIT = 10
+
+def doubled(n: int) -> int:
+    return n * 2
+
+def tripled(n: int) -> int:
+    return doubled(n) + n
+
+def takes_text(name: str) -> int:
+    return len(name)
+
+def returns_text(n: int) -> str:
+    return str(n)
+
+def builds_list(n: int) -> int:
+    xs = [n, n + 1]
+    return len(xs)
+
+def returns_pair(n: int) -> tuple[int, int]:
+    return (n, n + 1)
+
+def makes_point(x: float) -> float:
+    p = Point(x, 2.0)
+    return p.x + p.y
+
+def area(s: Shape) -> float:
+    match s:
+        case Circle(r):
+            return 3.0 * r * r
+        case Square(side):
+            return side * side
+
+def picks(n: int) -> int:
+    match n:
+        case 0:
+            return 10
+        case _:
+            return 20
+
+def maybe(n: int) -> int?:
+    if n > 0:
+        return n
+    return None
+
+def parses(text: str) -> Result[int]:
+    n = int(text)?
+    return n + 1
+
+def prints(n: int):
+    print(n)
+
+def reads_global(n: int) -> int:
+    return n + LIMIT
+
+def float_power(x: float) -> float:
+    return x ** 0.5
+
+def sine(x: float) -> float:
+    return math.sin(x)
+
+def bump(mut n: int):
+    n += 1
+
+def calls_bump(n: int) -> int:
+    k = n
+    bump(k)
+    return k
+
+def first[T](fallback: T, xs: list[T]) -> T:
+    return xs[0] if xs else fallback
+
+def spells(n: int) -> int:
+    total = 0
+    for letter in "abc":
+        total += n
+    return total
+
+def explains(n: int) -> int:
+    assert n > 0, f"n was {n}"
+    return n
+
+def uses_closure(n: int) -> int:
+    def double(x: int) -> int:
+        return x * 2
+    return double(n)
+
+def calls_unsupported(n: int) -> int:
+    return builds_list(n) + 1
+
+def calls_twice_removed(n: int) -> int:
+    return calls_unsupported(n) * 2
+
+print(tripled(LIMIT))

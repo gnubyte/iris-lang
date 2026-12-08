@@ -1,0 +1,82 @@
+{
+ "label": "replaytest",
+ "model": "replay",
+ "runs": 3,
+ "request_errors": 0,
+ "function": {
+  "py": {
+   "basic": {
+    "passed": 36,
+    "total": 36,
+    "compiled": 0,
+    "fixes": 0
+   },
+   "hard": {
+    "passed": 30,
+    "total": 30,
+    "compiled": 0,
+    "fixes": 0
+   },
+   "large": {
+    "passed": 6,
+    "total": 6,
+    "compiled": 0,
+    "fixes": 0
+   }
+  },
+  "iris": {
+   "basic": {
+    "passed": 36,
+    "total": 36,
+    "compiled": 36,
+    "fixes": 0
+   },
+   "hard": {
+    "passed": 30,
+    "total": 30,
+    "compiled": 30,
+    "fixes": 0
+   },
+   "large": {
+    "passed": 6,
+    "total": 6,
+    "compiled": 6,
+    "fixes": 0
+   }
+  }
+ },
+ "orchestration": {
+  "py": {
+   "total": 15,
+   "props": {
+    "met": 15,
+    "retried": 15,
+    "feedback": 15,
+    "replay": 15,
+    "no_stale": 15,
+    "refuses": 15,
+    "bounded": 15,
+    "recovers": 15,
+    "malformed": 15,
+    "all": 15
+   },
+   "mean_lines": 116
+  },
+  "iris": {
+   "total": 15,
+   "props": {
+    "met": 15,
+    "retried": 15,
+    "feedback": 15,
+    "replay": 15,
+    "no_stale": 15,
+    "refuses": 15,
+    "bounded": 15,
+    "recovers": 15,
+    "malformed": 15,
+    "all": 15
+   },
+   "mean_lines": 24
+  }
+ }
+}

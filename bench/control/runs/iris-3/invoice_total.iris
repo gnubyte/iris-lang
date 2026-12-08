@@ -1,0 +1,5 @@
+def invoice_total(items: list[Item], tax_rate: float) -> float:
+    subtotal = 0.0
+    for it in items:
+        subtotal += it.price * it.qty
+    return round(subtotal * (1.0 + tax_rate), 2)

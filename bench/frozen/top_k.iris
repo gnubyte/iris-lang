@@ -1,0 +1,5 @@
+# iris:frozen goal=top_k spec=2cc621fc50a5996e model=file-handoff attempts=1 solved=2026-11-22T04:52:54Z
+# Written by a model, verified by the 3 check(s) of the goal. Regenerate with `iris solve --resolve`.
+def top_k(counts: dict[str, int], k: int) -> list[str]:
+    keys = sorted(counts.keys(), key=lambda w: (-counts[w], w))
+    return keys[:k]

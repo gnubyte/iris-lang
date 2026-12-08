@@ -1,0 +1,101 @@
+# A complete interactive app in Iris: model, messages, update, view.
+#
+#   iris app examples/todo.iris                               desktop window (native runtime)
+#   iris build examples/todo.iris --target web -o todo.html   one self-contained HTML file (WebAssembly)
+#   iris test examples/todo.iris                              the logic is plain values: test it headlessly
+
+class Todo:
+    id: int
+    text: str
+    done: bool = False
+
+class Model:
+    todos: list[Todo] = []
+    draft: str = ""
+    next_id: int = 1
+    filter: str = "all"
+
+# Everything the user can do. `update` must handle every one of them.
+enum Msg:
+    Draft(text: str)
+    Add
+    Toggle(id: int)
+    Remove(id: int)
+    Filter(show: str)
+    ClearDone
+
+def title() -> str:
+    return "Iris Todos"
+
+def init() -> Model:
+    return Model([Todo(1, "Write the app in Iris"), Todo(2, "Ship it to web and desktop")], "", 3)
+
+def update(mut model: Model, msg: Msg):
+    match msg:
+        case Draft(text):
+            model.draft = text
+        case Add:
+            text = model.draft.strip()
+            if text != "":
+                model.todos.append(Todo(model.next_id, text))
+                model.next_id += 1
+                model.draft = ""
+        case Toggle(target):
+            for t in mut model.todos:
+                if t.id == target:
+                    t.done = not t.done
+        case Remove(target):
+            model.todos = [t for t in model.todos if t.id != target]
+        case Filter(show):
+            model.filter = show
+        case ClearDone:
+            model.todos = [t for t in model.todos if not t.done]
+
+def visible(model: Model) -> list[Todo]:
+    if model.filter == "open":
+        return [t for t in model.todos if not t.done]
+    if model.filter == "done":
+        return [t for t in model.todos if t.done]
+    return model.todos
+
+def todo_row(t: Todo) -> Node:
+    label = ui.checkbox(t.text, t.done, Msg.Toggle(t.id))
+    if t.done:
+        label = ui.styled(label, "done")
+    return ui.row([ui.styled(label, "grow"), ui.styled(ui.button("Remove", Msg.Remove(t.id)), "quiet")])
+
+def view(model: Model) -> Node:
+    left = len([t for t in model.todos if not t.done])
+    # An input names the variant that receives its text; Enter sends a message of its own.
+    entry = ui.input(model.draft, Msg.Draft, placeholder="What needs doing?", on_enter=Msg.Add)
+    return ui.column([
+        ui.heading("Todos"),
+        ui.row([entry, ui.button("Add", Msg.Add)]),
+        ui.card([todo_row(t) for t in visible(model)] or [ui.styled(ui.paragraph("Nothing here."), "muted")]),
+        ui.row([
+            ui.styled(ui.paragraph(f"{left} item{'s' if left != 1 else ''} left"), "grow muted"),
+            ui.select(["all", "open", "done"], model.filter, Msg.Filter),
+            ui.styled(ui.button("Clear done", Msg.ClearDone), "quiet"),
+        ]),
+    ])
+
+test "adding and toggling":
+    m = init()
+    update(m, Msg.Draft("Buy milk"))
+    update(m, Msg.Add)
+    assert len(m.todos) == 3 and m.todos[2].text == "Buy milk" and m.draft == ""
+    update(m, Msg.Toggle(3))
+    assert m.todos[2].done
+    update(m, Msg.Filter("done"))
+    assert [t.text for t in visible(m)] == ["Buy milk"]
+    update(m, Msg.ClearDone)
+    assert len(m.todos) == 2
+
+test "the view is a pure function of the model":
+    html = ui.render(view(init()))
+    assert "Write the app in Iris" in html and "2 items left" in html
+    assert ui.render(view(init())) == html
+
+test "elements carry their messages as data":
+    html = ui.render(view(init()))
+    assert ui.escape(json.dumps(Msg.Toggle(2))) in html and ui.escape(json.dumps(Msg.Add)) in html

@@ -1,0 +1,495 @@
+# Iris standard library.
+#
+# This file is the single source of truth for the built-in API: the type
+# checker reads every signature from it, `iris api` prints it, and the LLM
+# primer is derived from it. A `def` without a body is implemented by the
+# runtime. Names follow Python wherever Python has the same thing.
+#
+# Global functions typed specially by the checker (not listed below):
+#   print(*values, sep=" ", end="\n")   eprint(...)      len(x)
+#   str(x)  repr(x)  int(x)  float(x)  bool(x)           abs(x)  round(x, ndigits=0)
+#   min(...)  max(...)  sum(xs)  sorted(xs, key=None, reverse=False)  reversed(xs)
+#   range(stop) / range(start, stop, step)   enumerate(xs, start=0)   zip(a, b)
+#   any(xs)  all(xs)  map(f, xs)  filter(f, xs)  list(x)  set(x)  dict(x)  tuple(x)
+#   ord(c)  chr(i)  divmod(a, b)  input(prompt="")  exit(code=0)
+#   Ok(value)  Err(error)                               json.parse(text, T)
+#   int(s) and float(s) on a `str` return Result[int] / Result[float].
+
+# ----------------------------------------------------------------- errors
+
+class Error:
+    """The one error type. `Err("message")` builds one automatically."""
+    msg: str
+    kind: str = "error"
+
+# ------------------------------------------------------------------- str
+
+extern class str:
+    def upper(self) -> str
+    def lower(self) -> str
+    def strip(self, chars: str? = None) -> str
+    def lstrip(self, chars: str? = None) -> str
+    def rstrip(self, chars: str? = None) -> str
+    def split(self, sep: str? = None, maxsplit: int = -1) -> list[str]
+    def splitlines(self) -> list[str]
+    def join(self, parts: list[str]) -> str
+    def replace(self, old: str, new: str, count: int = -1) -> str
+    def startswith(self, prefix: str) -> bool
+    def endswith(self, suffix: str) -> bool
+    def find(self, sub: str, start: int = 0) -> int
+    def rfind(self, sub: str) -> int
+    def index(self, sub: str) -> int
+    def count(self, sub: str) -> int
+    def isdigit(self) -> bool
+    def isalpha(self) -> bool
+    def isalnum(self) -> bool
+    def isspace(self) -> bool
+    def isupper(self) -> bool
+    def islower(self) -> bool
+    def title(self) -> str
+    def capitalize(self) -> str
+    def zfill(self, width: int) -> str
+    def ljust(self, width: int, fill: str = " ") -> str
+    def rjust(self, width: int, fill: str = " ") -> str
+    def center(self, width: int, fill: str = " ") -> str
+    def removeprefix(self, prefix: str) -> str
+    def removesuffix(self, suffix: str) -> str
+
+# ------------------------------------------------------------------ list
+
+extern class list[T]:
+    def append(mut self, x: T)
+    def extend(mut self, xs: list[T])
+    def insert(mut self, i: int, x: T)
+    def pop(mut self, i: int = -1) -> T
+    def remove(mut self, x: T)
+    def clear(mut self)
+    def reverse(mut self)
+    def index(self, x: T) -> int
+    def count(self, x: T) -> int
+    def copy(self) -> list[T]
+    # also: xs.sort(key=None, reverse=False)
+
+# ------------------------------------------------------------------ dict
+
+extern class dict[K, V]:
+    def keys(self) -> list[K]
+    def values(self) -> list[V]
+    def items(self) -> list[tuple[K, V]]
+    def setdefault(mut self, key: K, default: V) -> V
+    def update(mut self, other: dict[K, V])
+    def clear(mut self)
+    def copy(self) -> dict[K, V]
+    # also: d.get(key) -> V?    d.get(key, default) -> V
+    #       d.pop(key) -> V     d.pop(key, default) -> V
+
+# ------------------------------------------------------------------- set
+
+extern class set[T]:
+    def add(mut self, x: T)
+    def remove(mut self, x: T)
+    def discard(mut self, x: T)
+    def clear(mut self)
+    def union(self, other: set[T]) -> set[T]
+    def intersection(self, other: set[T]) -> set[T]
+    def difference(self, other: set[T]) -> set[T]
+    def issubset(self, other: set[T]) -> bool
+    def issuperset(self, other: set[T]) -> bool
+    def copy(self) -> set[T]
+
+# -------------------------------------------------------- Option / Result
+
+extern class Option[T]:
+    # Methods on `T?` values.
+    def unwrap(self) -> T
+    def unwrap_or(self, default: T) -> T
+    def is_some(self) -> bool
+    def is_none(self) -> bool
+
+extern class Result[T]:
+    def unwrap(self) -> T
+    def unwrap_or(self, default: T) -> T
+    def expect(self, msg: str) -> T
+    def is_ok(self) -> bool
+    def is_err(self) -> bool
+    def ok(self) -> T?
+    def err(self) -> Error?
+
+# ------------------------------------------------------------------ Json
+
+extern class Json:
+    # A dynamic JSON value. Index with j["key"] / j[0]; convert with as_*().
+    def get(self, key: str) -> Json?
+    def at(self, index: int) -> Json?
+    def as_str(self) -> str?
+    def as_int(self) -> int?
+    def as_float(self) -> float?
+    def as_bool(self) -> bool?
+    def as_list(self) -> list[Json]?
+    def as_dict(self) -> dict[str, Json]?
+    def is_null(self) -> bool
+    def keys(self) -> list[str]
+
+def json.loads(text: str) -> Result[Json]
+def json.dumps[T](value: T, indent: int = 0) -> str
+
+# ------------------------------------------------------------------ math
+# Constants: math.pi  math.e  math.tau  math.inf  math.nan
+
+def math.sqrt(x: float) -> float
+def math.floor(x: float) -> int
+def math.ceil(x: float) -> int
+def math.trunc(x: float) -> int
+def math.sin(x: float) -> float
+def math.cos(x: float) -> float
+def math.tan(x: float) -> float
+def math.asin(x: float) -> float
+def math.acos(x: float) -> float
+def math.atan(x: float) -> float
+def math.atan2(y: float, x: float) -> float
+def math.exp(x: float) -> float
+def math.log(x: float, base: float = 2.718281828459045) -> float
+def math.log2(x: float) -> float
+def math.log10(x: float) -> float
+def math.pow(x: float, y: float) -> float
+def math.fabs(x: float) -> float
+def math.hypot(x: float, y: float) -> float
+def math.isnan(x: float) -> bool
+def math.isinf(x: float) -> bool
+def math.radians(x: float) -> float
+def math.degrees(x: float) -> float
+def math.gcd(a: int, b: int) -> int
+
+# -------------------------------------------------------------------- fs
+
+def fs.read(path: str) -> Result[str] uses fs
+def fs.write(path: str, text: str) -> Result[None] uses fs
+def fs.append(path: str, text: str) -> Result[None] uses fs
+def fs.exists(path: str) -> bool uses fs
+def fs.is_dir(path: str) -> bool uses fs
+def fs.list(path: str) -> Result[list[str]] uses fs
+def fs.remove(path: str) -> Result[None] uses fs
+def fs.mkdir(path: str) -> Result[None] uses fs
+
+# ----------------------------------------------------- time / rand / env
+
+def time.now() -> float uses time
+def time.time() -> float uses time
+def time.monotonic() -> float uses time
+def time.sleep(seconds: float) uses time
+
+def rand.random() -> float uses rand
+def rand.randint(lo: int, hi: int) -> int uses rand
+def rand.uniform(lo: float, hi: float) -> float uses rand
+def rand.choice[T](xs: list[T]) -> T uses rand
+def rand.shuffle[T](mut xs: list[T]) uses rand
+def rand.seed(n: int) uses rand
+
+def env.args() -> list[str] uses env
+def env.get(name: str) -> str? uses env
+
+# ------------------------------------------------------------------ proc
+
+class ProcResult:
+    code: int
+    stdout: str
+    stderr: str
+
+def proc.run(cmd: list[str], stdin: str = "") -> Result[ProcResult] uses proc
+
+# ------------------------------------------------------------------ http
+
+class Response:
+    status: int
+    body: str
+    headers: dict[str, str]
+
+    def ok(self) -> bool:
+        return self.status >= 200 and self.status < 300
+
+    def json(self) -> Result[Json]:
+        return json.loads(self.body)
+
+class Request:
+    id: int
+    method: str
+    path: str
+    query: dict[str, str]
+    headers: dict[str, str]
+    body: str
+
+    def form(self) -> dict[str, str]:
+        return http.parse_form(self.body)
+
+class Server:
+    id: int
+    port: int
+
+    def accept(self) -> Request? uses net
+    def reply(self, req: Request, resp: Response) uses net
+    def close(self) uses net
+
+def http.request(method: str, url: str, body: str = "", headers: dict[str, str] = {}, timeout: float = 60.0) -> Result[Response] uses net
+def http.listen(port: int) -> Result[Server] uses net
+def http.parse_form(body: str) -> dict[str, str]
+def http.url_encode(text: str) -> str
+def http.url_decode(text: str) -> str
+
+def http.get(url: str, headers: dict[str, str] = {}) -> Result[Response] uses net:
+    return http.request("GET", url, "", headers)
+
+def http.post(url: str, body: str, headers: dict[str, str] = {}) -> Result[Response] uses net:
+    return http.request("POST", url, body, headers)
+
+def http.html(body: str, status: int = 200) -> Response:
+    return Response(status, body, {"content-type": "text/html; charset=utf-8"})
+
+def http.text(body: str, status: int = 200) -> Response:
+    return Response(status, body, {"content-type": "text/plain; charset=utf-8"})
+
+def http.json_response[T](value: T, status: int = 200) -> Response:
+    return Response(status, json.dumps(value), {"content-type": "application/json"})
+
+def http.redirect(url: str) -> Response:
+    return Response(303, "", {"location": url})
+
+def http.serve(port: int, handler: fn(Request) -> Response) -> Result[None] uses net:
+    """Serve HTTP on `port` until the process exits. One request at a time."""
+    server = http.listen(port)?
+    while True:
+        req = server.accept()
+        if req is None:
+            break
+        server.reply(req, handler(req))
+    return Ok(None)
+
+# ------------------------------------------------------------------- llm
+
+def llm.ask(prompt: str, system: str = "", model: str = "", max_tokens: int = 4096) -> Result[str] uses llm
+
+# --------------------------------------------------------------- browser
+# A `target` is a CSS selector, or one of:
+#   "@e12"         element ref from page.snapshot()
+#   "label=Email"  the form control labelled "Email"
+#   "text=Next"    the button/link whose visible text is "Next"
+#   "name=email"   the control with that name attribute
+
+class Page:
+    id: int
+
+    def goto(self, url: str) -> Result[None] uses browser
+    def click(self, target: str) -> Result[None] uses browser
+    def fill(self, target: str, text: str) -> Result[None] uses browser
+    def select(self, target: str, value: str) -> Result[None] uses browser
+    def check(self, target: str, on: bool = True) -> Result[None] uses browser
+    def press(self, key: str) -> Result[None] uses browser
+    def text(self, target: str = "body") -> Result[str] uses browser
+    def value(self, target: str) -> Result[str] uses browser
+    def exists(self, target: str) -> bool uses browser
+    def url(self) -> str uses browser
+    def title(self) -> str uses browser
+    def html(self) -> str uses browser
+    def eval(self, js: str) -> Result[Json] uses browser
+    def wait_for(self, target: str, timeout: float = 10.0) -> Result[None] uses browser
+    def screenshot(self, path: str) -> Result[None] uses browser, fs
+    def entered(self) -> dict[str, str] uses browser
+    def trail(self) -> list[str] uses browser
+    def snapshot(self) -> str uses browser
+    def close(self) uses browser
+
+def browser.open(url: str = "about:blank", headless: bool = True) -> Result[Page] uses browser
+
+# -------------------------------------------------------------------- ui
+# One UI model for every target: a page is a tree of `Node`s built by pure
+# functions. The same `view` renders to HTML on a server, runs in the browser
+# as WebAssembly, or opens as a desktop window (`iris app`).
+#
+# An interactive app is three functions and an enum of the messages it reacts to:
+#     enum Msg: ...                                  # Add, Toggle(id: int), Draft(text: str)
+#     def init() -> Model
+#     def update(mut model: Model, msg: Msg)         # `match msg:` — one case per message
+#     def view(model: Model) -> Node
+# Elements carry the message they send: `ui.button("Add", Msg.Add)`,
+# `ui.checkbox(label, done, Msg.Toggle(id))`. An input names the variant that receives its
+# text, `ui.input(model.draft, Msg.Draft)` (with more fields: `lambda text: Msg.Rename(id, text)`).
+# After every message the view is rendered again.
+#
+# String events are the untyped alternative: pass a name instead of a message
+# (`ui.button("Add", "add")`) and write `def update(mut model: Model, event: Event)`.
+
+class Node:
+    """A UI element: a tag with attributes and children, or (when tag is "") a piece of text."""
+    tag: str
+    text: str = ""
+    attrs: dict[str, str] = {}
+    children: list[Node] = []
+
+class Event:
+    """A string event: `name` is the name attached to the element, `value` its current value, `arg` its extra tag."""
+    name: str
+    value: str = ""
+    arg: str = ""
+
+def ui.on[Msg](attrs: dict[str, str], message: Msg, arg: str = "", trigger: str = "") -> dict[str, str]
+    # `attrs` plus the attributes that make an element send `message`: a `str` is the name of a
+    # string event, anything else a typed message (kept as JSON in the page, so the event that
+    # reaches `update` is plain data). `trigger="enter"` sends it when Enter is pressed.
+
+UI_CSS = """
+:root { color-scheme: light dark; --gap: 0.75rem; --radius: 10px; --accent: #4f46e5; --line: color-mix(in srgb, currentColor 20%, transparent); }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 60rem; margin: 0 auto; padding: clamp(0.75rem, 3vw, 2rem); display: flex; flex-direction: column; gap: var(--gap); }
+h1 { font-size: clamp(1.5rem, 4vw, 2.25rem); line-height: 1.2; margin: 0; }
+h2 { font-size: clamp(1.2rem, 3vw, 1.5rem); margin: 0; }
+p { margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: var(--gap); align-items: center; }
+.col { display: flex; flex-direction: column; gap: var(--gap); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--min, 240px), 100%), 1fr)); gap: var(--gap); }
+.card { border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; display: flex; flex-direction: column; gap: var(--gap); }
+button, input, select, textarea { font: inherit; padding: 0.45rem 0.8rem; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; }
+button { cursor: pointer; background: var(--accent); color: white; border-color: transparent; }
+button:hover { filter: brightness(1.12); }
+button.quiet { background: transparent; color: inherit; border-color: var(--line); }
+input:not([type=checkbox]):not([type=radio]), select, textarea { min-width: 0; flex: 1 1 12rem; }
+img { max-width: 100%; height: auto; border-radius: var(--radius); }
+.check { display: flex; align-items: center; gap: 0.5rem; }
+.muted { opacity: 0.65; }
+.done { text-decoration: line-through; opacity: 0.6; }
+.grow { flex: 1 1 auto; }
+.scene { display: block; width: 100%; max-height: 78vh; border-radius: var(--radius); touch-action: none; user-select: none; }
+.hold { touch-action: none; user-select: none; min-width: 4.5rem; }
+"""
+
+def ui.escape(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+def ui.text(text: str) -> Node:
+    return Node("", text)
+
+def ui.el(tag: str, children: list[Node] = [], attrs: dict[str, str] = {}) -> Node:
+    return Node(tag, "", attrs, children)
+
+def ui.heading(text: str, level: int = 1) -> Node:
+    return Node(f"h{level}", "", {}, [Node("", text)])
+
+def ui.paragraph(text: str) -> Node:
+    return Node("p", "", {}, [Node("", text)])
+
+def ui.button[Msg](label: str, on_click: Msg, arg: str = "") -> Node:
+    return Node("button", "", ui.on({"type": "button"}, on_click, arg), [Node("", label)])
+
+def ui.input[Msg, Enter](value: str, on_input: Msg, placeholder: str = "", kind: str = "text", arg: str = "", on_enter: Enter? = None) -> Node:
+    attrs = ui.on({"type": kind, "value": value, "placeholder": placeholder}, on_input, arg)
+    return Node("input", "", ui.on(attrs, on_enter, arg, "enter"))
+
+def ui.checkbox[Msg](label: str, checked: bool, on_change: Msg, arg: str = "") -> Node:
+    attrs = ui.on({"type": "checkbox"}, on_change, arg)
+    if checked:
+        attrs["checked"] = "checked"
+    return Node("label", "", {"class": "check"}, [Node("input", "", attrs), Node("span", "", {}, [Node("", label)])])
+
+def ui.select[Msg](options: list[str], selected: str, on_change: Msg, arg: str = "") -> Node:
+    kids: list[Node] = []
+    for o in options:
+        a = {"value": o}
+        if o == selected:
+            a["selected"] = "selected"
+        kids.append(Node("option", "", a, [Node("", o)]))
+    return Node("select", "", ui.on({}, on_change, arg), kids)
+
+def ui.link(label: str, href: str) -> Node:
+    return Node("a", "", {"href": href}, [Node("", label)])
+
+def ui.image(src: str, alt: str) -> Node:
+    return Node("img", "", {"src": src, "alt": alt})
+
+def ui.row(children: list[Node]) -> Node:
+    return Node("div", "", {"class": "row"}, children)
+
+def ui.column(children: list[Node]) -> Node:
+    return Node("div", "", {"class": "col"}, children)
+
+def ui.grid(children: list[Node], min_width: int = 240) -> Node:
+    return Node("div", "", {"class": "grid", "style": f"--min: {min_width}px"}, children)
+
+def ui.card(children: list[Node]) -> Node:
+    return Node("div", "", {"class": "card"}, children)
+
+def ui.styled(node: Node, css_class: str) -> Node:
+    out = node
+    old = out.attrs.get("class", "")
+    out.attrs["class"] = css_class if old == "" else old + " " + css_class
+    return out
+
+def ui.attr(node: Node, name: str, value: str) -> Node:
+    out = node
+    out.attrs[name] = value
+    return out
+
+# ---- game loop and drawing --------------------------------------------------------------
+# A game is an ordinary app: `update` advances the model on a tick message, `view` draws
+# the model as a scene. Both stay pure functions of values, so a game can be tested and
+# replayed frame by frame without a window.
+
+def ui.ticker[Msg](on_tick: Msg, fps: int = 60) -> Node:
+    """While this is part of the view, `on_tick` is sent once per frame (leave it out to pause)."""
+    return Node("span", "", ui.on({"hidden": "hidden", "data-fps": str(fps)}, on_tick, "", "tick"))
+
+def ui.keys[Down, Up](on_down: Down, on_up: Up? = None) -> Node:
+    """Keyboard: `on_down` / `on_up` receive the name of every key pressed / released ("ArrowLeft", "a", " ")."""
+    attrs = ui.on({"hidden": "hidden"}, on_down, "", "keydown")
+    return Node("span", "", ui.on(attrs, on_up, "", "keyup"))
+
+def ui.hold[Down, Up](label: str, on_down: Down, on_up: Up) -> Node:
+    """A button that reports press and release (an on-screen control for touch screens)."""
+    attrs = ui.on({"type": "button", "class": "hold"}, on_down, "", "pointerdown")
+    return Node("button", "", ui.on(attrs, on_up, "", "pointerup"), [Node("", label)])
+
+def ui.scene(width: int, height: int, shapes: list[Node], background: str = "#0b1020") -> Node:
+    """A drawing surface with its own coordinates (`width` x `height` units, origin top left) that scales to the window."""
+    return Node("svg", "", {"viewBox": f"0 0 {width} {height}", "class": "scene", "style": f"background: {background}"}, shapes)
+
+def ui.rect(x: float, y: float, w: float, h: float, fill: str = "white", radius: float = 0.0) -> Node:
+    return Node("rect", "", {"x": f"{x:.1f}", "y": f"{y:.1f}", "width": f"{w:.1f}", "height": f"{h:.1f}", "rx": f"{radius:.1f}", "fill": fill})
+
+def ui.circle(x: float, y: float, r: float, fill: str = "white") -> Node:
+    return Node("circle", "", {"cx": f"{x:.1f}", "cy": f"{y:.1f}", "r": f"{r:.1f}", "fill": fill})
+
+def ui.line(x1: float, y1: float, x2: float, y2: float, stroke: str = "white", width: float = 1.0) -> Node:
+    return Node("line", "", {"x1": f"{x1:.1f}", "y1": f"{y1:.1f}", "x2": f"{x2:.1f}", "y2": f"{y2:.1f}", "stroke": stroke, "stroke-width": f"{width:.1f}"})
+
+def ui.polygon(points: list[tuple[float, float]], fill: str = "white") -> Node:
+    return Node("polygon", "", {"points": " ".join([f"{x:.1f},{y:.1f}" for (x, y) in points]), "fill": fill})
+
+def ui.label(x: float, y: float, text: str, size: float = 16.0, fill: str = "white", anchor: str = "start") -> Node:
+    """Text in a scene; `anchor` is "start", "middle" or "end"."""
+    return Node("text", "", {"x": f"{x:.1f}", "y": f"{y:.1f}", "font-size": f"{size:.1f}", "fill": fill, "text-anchor": anchor}, [Node("", text)])
+
+def ui.render_into(node: Node, mut parts: list[str]):
+    if node.tag == "":
+        parts.append(ui.escape(node.text))
+        return
+    parts.append("<" + node.tag)
+    for k, v in node.attrs.items():
+        if v != "" or k == "value":
+            parts.append(f' {k}="{ui.escape(v)}"')
+    parts.append(">")
+    if node.tag in ["input", "img", "br", "hr"]:
+        return
+    for c in node.children:
+        ui.render_into(c, parts)
+    parts.append(f"</{node.tag}>")
+
+def ui.render(node: Node) -> str:
+    """The node as an HTML fragment."""
+    parts: list[str] = []
+    ui.render_into(node, parts)
+    return "".join(parts)
+
+def ui.page(title: str, body: Node, css: str = "") -> str:
+    """A complete responsive HTML document (light/dark aware, fluid on phones)."""
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{ui.escape(title)}</title><style>{UI_CSS}{css}</style></head>
+<body><main id="app">{ui.render(body)}</main></body></html>"""

@@ -1,0 +1,106 @@
+# expect: E0205, E0206, E0207, E0208, E0309, E0319, E0341, E0350, E0351, E0411, E0502, E0702, E0722, E0727, E0728
+from typing import Protocol
+from abc import ABC, abstractmethod
+
+interface Shape:
+    def area(self) -> float
+    def name(self) -> str
+
+interface Store:
+    def save(self, text: str) -> Result[None]
+    def save(self, text: str) -> Result[None]
+
+interface Resizable:
+    def grow(self, by: float)
+
+interface Broken[T]:
+    size: int
+    def helper() -> int
+    def compute(self) -> int:
+        return 1
+
+class Drawable(Protocol):
+    def draw(self) -> str: ...
+
+class Animal(ABC):
+    @abstractmethod
+    def speak(self) -> str:
+        pass
+
+class Circle:
+    r: float
+
+    def area(self) -> float:
+        return 3.14 * self.r * self.r
+
+    def name(self) -> str:
+        return "circle"
+
+class Square:
+    side: float
+
+    def area(self) -> int:
+        return 4
+
+class Label(Shape):
+    text: str
+
+    def name(self) -> str:
+        return self.text
+
+class Balloon:
+    size: float = 1.0
+
+    def grow(mut self, by: float):
+        self.size += by
+
+class FileStore:
+    path: str
+
+    def save(self, text: str) -> Result[None] uses fs:
+        return fs.write(self.path, text)
+
+class Round:
+    d: float
+
+    def area(self) -> float:
+        return self.d
+
+    def name(self) -> str:
+        return "round"
+
+class Base:
+    x: int
+
+class Derived(Base):
+    y: int
+
+def total(shapes: list[Shape]) -> float:
+    return sum([s.area() for s in shapes])
+
+def keep(store: Store, text: str) -> Result[None]:
+    return store.save(text)
+
+def replace(mut s: Shape):
+    s = Circle(1.0)
+
+def run() -> Result[None]:
+    print(total([Square(1.0)]))
+    s: Shape = Square(2.0)
+    c: Shape = Circle(1.0)
+    print(c.r, c.perimeter(), c.area)
+    made = Shape()
+    mixed = [Circle(1.0), Balloon()]
+    either = Circle(1.0) if made is None else Round(2.0)
+    r: Resizable = Balloon()
+    keep(FileStore("out.txt"), "hello")?
+    decoded = json.parse("{}", Shape)
+    match c:
+        case Circle(r):
+            print(r)
+        case _:
+            pass
+    k = Circle(2.0)
+    replace(k)
+    print(s, made, mixed, either, r, decoded)
+    return Ok(None)

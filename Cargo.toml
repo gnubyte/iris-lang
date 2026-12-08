@@ -1,0 +1,28 @@
+[package]
+name = "iris"
+version = "0.1.0"
+edition = "2021"
+description = "Iris: a programming language centered around LLMs. Zero third-party dependencies."
+license = "MIT"
+
+# Zero dependencies, on purpose. Supply-chain attack surface = the Rust standard library.
+[dependencies]
+
+# The runtime is a library so it can also be built for other targets
+# (WebAssembly today; mobile shells later). The CLI is a thin binary on top.
+[lib]
+name = "iris_rt"
+path = "src/lib.rs"
+
+[[bin]]
+name = "iris"
+path = "src/main.rs"
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

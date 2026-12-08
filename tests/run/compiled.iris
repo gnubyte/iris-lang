@@ -1,0 +1,230 @@
+# Constructs that the ahead-of-time compiler translates specially: typed
+# scalars, `mut` arguments through paths, in-place loops, module variables,
+# closures, patterns, early returns. Compiled and interpreted runs must agree.
+
+enum Shape:
+    Circle(r: float)
+    Rect(w: float, h: float)
+    Empty
+
+class Item:
+    name: str
+    count: int = 0
+    tags: list[str] = []
+
+class Box:
+    items: list[Item]
+    total: int = 0
+    scale: float = 1.0
+
+    def bump(mut self, by: int) -> int:
+        self.total += by
+        for it in mut self.items:
+            it.count += by
+        return self.total
+
+LOG: list[str] = []
+LIMIT = 3
+SCORES: dict[str, int] = {}
+
+def note(mut log: list[str], msg: str) -> int:
+    log.append(msg)
+    return len(log) + LIMIT
+
+def bump_scalar(mut n: int, by: int) -> int:
+    n += by
+    return n * 2
+
+def halve(mut x: float) -> bool:
+    x = x / 2
+    return x < 1.0
+
+def add_tag(mut item: Item, tag: str):
+    item.tags.append(tag)
+    item.count += 1
+
+def area(s: Shape) -> float:
+    match s:
+        case Circle(r):
+            return 3.0 * r * r
+        case Rect(w, h) if w == h:
+            return w * w
+        case Rect(w, h):
+            return w * h
+        case Empty:
+            return 0.0
+
+def classify(n: int) -> str:
+    match n:
+        case 0:
+            return "zero"
+        case 1 | 2 | 3:
+            return "small"
+        case _:
+            if n < 0:
+                return "negative"
+            return "big" if n < 1000 else "huge"
+
+def parse_pair(text: str) -> Result[tuple[int, int]]:
+    parts = text.split(",")
+    if len(parts) != 2:
+        return Err(f"expected two numbers, got {len(parts)}")
+    a = int(parts[0])?
+    b = int(parts[1])?
+    return (a, b)
+
+def first_even(xs: list[int]) -> int?:
+    for x in xs:
+        if x % 2 == 0:
+            return x
+    return None
+
+def double_first_even(xs: list[int]) -> int?:
+    v = first_even(xs)?
+    return v * 2
+
+def cap_all(mut xs: list[int], cap: int) -> int:
+    changed = 0
+    for x in mut xs:
+        if x <= cap:
+            continue
+        x = cap
+        changed += 1
+        if changed == LIMIT:
+            break
+    return changed
+
+def first_negative_zeroed(mut xs: list[int]) -> int:
+    for x in mut xs:
+        if x < 0:
+            old = x
+            x = 0
+            return old
+    return 0
+
+def collatz(n: int) -> int:
+    steps = 0
+    while n != 1:
+        if n % 2 == 0:
+            n = n // 2
+        else:
+            n = 3 * n + 1
+        steps += 1
+    return steps
+
+def is_even(n: int) -> bool:
+    if n == 0:
+        return True
+    return is_odd(n - 1)
+
+def is_odd(n: int) -> bool:
+    if n == 0:
+        return False
+    return is_even(n - 1)
+
+def mean(xs: list[float]) -> float:
+    total = 0.0
+    for x in xs:
+        total += x
+    return total / len(xs)
+
+def dot(a: list[float], b: list[float]) -> float:
+    acc = 0.0
+    for i in range(len(a)):
+        acc += a[i] * b[i]
+    return acc
+
+def counter_from(start: int) -> fn() -> int:
+    n = start
+    def next_value() -> int:
+        return n + 1
+    return next_value
+
+def apply_twice(f: fn(int) -> int, x: int) -> int:
+    return f(f(x))
+
+def work(n: int) -> int:
+    total = 0
+    for i in range(n):
+        total += i * i % 7
+    return total
+
+# ---- scalars and arithmetic
+n = 10
+r = bump_scalar(n, 5)
+print(n, r)
+x = 3.0
+print(halve(x), x, halve(x), x)
+print(7 // 2, -7 // 2, 7 % 3, -7 % 3, 2 ** 10, 7 / 2, 7.5 // 2, -7.5 % 2, 2 ** 0.5 > 1.4)
+print(1 < 2 < 3, 3 > 2 > 2, 1 == 1.0, 0.1 + 0.2 == 0.3, 5 & 3, 5 | 3, 5 ^ 3, 1 << 10, -16 >> 2, ~5)
+nan = float("nan").unwrap()
+print(nan == nan, nan < 1.0, nan > 1.0, abs(-3), abs(-2.5), min(4, 2, 8), max(1.5, 0.5))
+print(collatz(27), is_even(10), is_odd(7), classify(0), classify(2), classify(-4), classify(50), classify(5000))
+print(mean([1.0, 2.0, 4.5]), dot([1.0, 2.0], [3.0, 4.0]), math.sqrt(2.0) * math.sqrt(2.0) > 1.99, math.floor(-2.5), round(2.5), round(3.14159, 2))
+
+# ---- mut arguments through paths and module variables
+box = Box([Item("a"), Item("b", 5)])
+print(box.bump(2), box.bump(3), box.items)
+add_tag(box.items[1], "hot")
+add_tag(box.items[0], "new")
+print(box.items[1].tags, box.items[0].count, bump_scalar(box.total, 1), box.total)
+print(bump_scalar(box.items[0].count, 10), box.items[0].count)
+print(note(LOG, "one"), note(LOG, "two"))
+SCORES["ada"] = 3
+SCORES["ada"] += 4
+print(LOG, SCORES, len(LOG) < LIMIT)
+
+# ---- in-place loops with early exits
+caps = [1, 9, 2, 8, 7, 6, 5]
+print(cap_all(caps, 4), caps)
+negs = [3, -1, -2]
+clean = [1, 2]
+print(first_negative_zeroed(negs), negs, first_negative_zeroed(clean), clean)
+grid = [[1, 2], [3, 4]]
+for row in mut grid:
+    for cell in mut row:
+        cell *= 10
+    row.append(len(row))
+print(grid)
+
+# ---- patterns, results, optionals
+shapes = [Circle(1.0), Rect(2.0, 2.0), Rect(2.0, 3.0), Empty]
+print([area(s) for s in shapes], sum(area(s) for s in shapes))
+for text in ["3,4", "3", "x,1"]:
+    match parse_pair(text):
+        case Ok((a, b)):
+            print("ok", a + b)
+        case Err(e):
+            print("err", e.msg)
+print(first_even([1, 3, 4]), first_even([1]), double_first_even([5, 6]), double_first_even([5]))
+maybe: int? = first_even([7, 8])
+print(maybe or 0, (first_even([7]) or 0) + 1)
+pairs = [(1, "one"), (2, "two")]
+for (num, word) in pairs:
+    print(num * 2, word.upper())
+a, b = 1, 2
+a, b = b, a
+print(a, b)
+
+# ---- collections
+squares = [i * i for i in range(6) if i % 2 == 0]
+table = {w: len(w) for w in ["pear", "fig"]}
+seen = {c for c in "hello"}
+print(squares, table, sorted(seen), [(i, j) for i in range(2) for j in range(2) if i != j])
+words = ["delta", "Alpha", "charlie", "bravo"]
+print(sorted(words, key=lambda w: w.lower()), max(words, key=lambda w: len(w)), words[1:3], words[::-1], words[-1][::-1])
+del table["fig"]
+nums = [5, 6, 7, 8]
+del nums[1]
+print(table, nums, 6 in nums, 7 in nums, "ear" in "pear", nums.index(8))
+text = "héllo wörld"
+print(text[1], text[-1], len(text), text[:5].upper(), f"{3.14159:.2f}|{42:>6}|{'x':<3}|{1234567:,}|{0.5:.0%}")
+
+# ---- closures and tasks
+step = counter_from(41)
+offset = 100
+add_offset = lambda v: v + offset
+offset = 0
+print(step(), apply_twice(add_offset, 1), apply_twice(lambda v: v * v, 3))
+tasks = [spawn work(1000 * k) for k in range(1, 4)]
+print(await tasks, await spawn work(10))

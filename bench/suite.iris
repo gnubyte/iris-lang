@@ -1,0 +1,123 @@
+# The Iris fluency benchmark.
+#
+# Twelve functions a model must implement in Iris, each specified by a
+# docstring and measured by checks. Run it against any model:
+#
+#   iris solve bench/suite.iris --resolve --provider ollama --model qwen3:27b
+#   iris solve bench/suite.iris --resolve --model claude-haiku-5-5 --json
+#
+# The report shows, per goal: attempts needed, whether the first reply
+# compiled, and how many mechanical slips the compiler repaired on its own.
+# It answers the question "how fluently does this model write Iris, knowing
+# only the one-page primer?" with numbers instead of impressions.
+
+class Item:
+    name: str
+    price: float
+    qty: int
+
+enum Expr:
+    Num(value: float)
+    Add(left: Expr, right: Expr)
+    Mul(left: Expr, right: Expr)
+    Neg(inner: Expr)
+
+goal word_freq(text: str) -> dict[str, int]:
+    """Count how often each word occurs. Words are maximal runs of letters,
+    compared case-insensitively (keys are lowercase); everything else separates words."""
+    mode = "code"
+    check word_freq("the cat and the hat") == {"the": 2, "cat": 1, "and": 1, "hat": 1}
+    check word_freq("It's it's IT") == {"it": 3, "s": 2}
+    check word_freq("") == {}
+    check word_freq("one,two;;two  ONE") == {"one": 2, "two": 2}
+
+goal top_k(counts: dict[str, int], k: int) -> list[str]:
+    """The k keys with the highest counts, highest first; ties in alphabetical order."""
+    mode = "code"
+    check top_k({"a": 2, "b": 5, "c": 2, "d": 1}, 3) == ["b", "a", "c"]
+    check top_k({"x": 1}, 5) == ["x"]
+    check top_k({}, 2) == []
+
+goal parse_kv(line: str) -> Result[tuple[str, int]]:
+    """Parse "key=123" (spaces around the key and the number are allowed).
+    Errors: no "=" in the line, an empty key, or a value that is not an integer."""
+    mode = "code"
+    check parse_kv("port=8080") == Ok(("port", 8080))
+    check parse_kv("  retries =  3 ") == Ok(("retries", 3))
+    check parse_kv("x=-5") == Ok(("x", -5))
+    check parse_kv("novalue").is_err()
+    check parse_kv("=4").is_err()
+    check parse_kv("a=b").is_err()
+
+goal median(xs: list[float]) -> float?:
+    """The median of the numbers (mean of the two middle ones for an even count); None for an empty list.
+    The input list must not be modified."""
+    mode = "code"
+    check median([3.0, 1.0, 2.0]) == 2.0
+    check median([4.0, 1.0, 3.0, 2.0]) == 2.5
+    check median([7.5]) == 7.5
+    check median([]) == None
+
+goal rle(s: str) -> str:
+    """Run-length encode: each run of a repeated character becomes the character followed by the run length."""
+    mode = "code"
+    check rle("aaabcc") == "a3b1c2"
+    check rle("") == ""
+    check rle("z") == "z1"
+    check rle("aabbaa") == "a2b2a2"
+
+goal roman(n: int) -> str:
+    """Roman numeral for 1 <= n <= 3999."""
+    mode = "code"
+    check roman(1) == "I"
+    check roman(4) == "IV"
+    check roman(9) == "IX"
+    check roman(14) == "XIV"
+    check roman(1994) == "MCMXCIV"
+    check roman(3888) == "MMMDCCCLXXXVIII"
+
+goal balanced(src: str) -> bool:
+    """True when every bracket ( [ { is closed by the matching bracket in the right order. Other characters are ignored."""
+    mode = "code"
+    check balanced("f(a[1], {b: (c)})")
+    check balanced("")
+    check not balanced("(]")
+    check not balanced("((")
+    check not balanced(")(")
+
+goal invoice_total(items: list[Item], tax_rate: float) -> float:
+    """Sum of price * qty over the items, plus tax (tax_rate is a fraction such as 0.2), rounded to 2 decimals."""
+    mode = "code"
+    check invoice_total([Item("pen", 1.5, 4), Item("book", 12.25, 1)], 0.2) == 21.9
+    check invoice_total([], 0.5) == 0.0
+    check invoice_total([Item("x", 0.333, 3)], 0.0) == 1.0
+
+goal with_discount(items: list[Item], percent: float) -> list[Item]:
+    """A new list in which every item costing more than 10.0 has its price reduced by `percent` percent.
+    Cheaper items are unchanged. Order is preserved."""
+    mode = "code"
+    check with_discount([Item("a", 20.0, 1), Item("b", 5.0, 2)], 25.0) == [Item("a", 15.0, 1), Item("b", 5.0, 2)]
+    check with_discount([], 10.0) == []
+    check [i.price for i in with_discount([Item("c", 100.0, 1)], 0.0)] == [100.0]
+
+goal evaluate(e: Expr) -> float:
+    """Evaluate the arithmetic expression tree."""
+    mode = "code"
+    check evaluate(Expr.Num(2.5)) == 2.5
+    check evaluate(Expr.Add(Expr.Num(1.0), Expr.Mul(Expr.Num(2.0), Expr.Num(3.0)))) == 7.0
+    check evaluate(Expr.Neg(Expr.Add(Expr.Num(1.0), Expr.Num(1.0)))) == -2.0
+
+goal merge_intervals(xs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Merge overlapping or touching closed intervals; the result is sorted by start."""
+    mode = "code"
+    check merge_intervals([(1, 3), (2, 6), (8, 10), (15, 18)]) == [(1, 6), (8, 10), (15, 18)]
+    check merge_intervals([(5, 7), (1, 2), (2, 4)]) == [(1, 4), (5, 7)]
+    check merge_intervals([]) == []
+    check merge_intervals([(1, 10), (2, 3)]) == [(1, 10)]
+
+goal matrix_mul(a: list[list[int]], b: list[list[int]]) -> Result[list[list[int]]]:
+    """Matrix product a x b. Error when the number of columns of a differs from the number of rows of b."""
+    mode = "code"
+    check matrix_mul([[1, 2], [3, 4]], [[5, 6], [7, 8]]) == Ok([[19, 22], [43, 50]])
+    check matrix_mul([[1, 2, 3]], [[1], [2], [3]]) == Ok([[14]])
+    check matrix_mul([[1, 2]], [[1, 2]]).is_err()

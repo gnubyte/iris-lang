@@ -1,0 +1,18 @@
+# iris:frozen goal=matrix_mul spec=a4986b196d259e4a model=file-handoff attempts=1 solved=2026-11-22T04:53:42Z
+# Written by a model, verified by the 3 check(s) of the goal. Regenerate with `iris solve --resolve`.
+def matrix_mul(a: list[list[int]], b: list[list[int]]) -> Result[list[list[int]]]:
+    cols_a = len(a[0]) if len(a) > 0 else 0
+    if cols_a != len(b):
+        return Err("dimension mismatch")
+    inner = len(b)
+    out_cols = len(b[0]) if inner > 0 else 0
+    out: list[list[int]] = []
+    for i in range(len(a)):
+        row: list[int] = []
+        for j in range(out_cols):
+            total = 0
+            for k in range(inner):
+                total += a[i][k] * b[k][j]
+            row.append(total)
+        out.append(row)
+    return out

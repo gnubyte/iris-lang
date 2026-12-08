@@ -1,0 +1,12 @@
+def balanced(src: str) -> bool:
+    stack: list[str] = []
+    for ch in src:
+        if ch == "(" or ch == "[" or ch == "{":
+            stack.append(ch)
+        elif ch == ")" or ch == "]" or ch == "}":
+            if len(stack) == 0:
+                return False
+            top = stack.pop()
+            if (ch == ")" and top != "(") or (ch == "]" and top != "[") or (ch == "}" and top != "{"):
+                return False
+    return len(stack) == 0

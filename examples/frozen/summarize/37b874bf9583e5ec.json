@@ -1,0 +1,64 @@
+{
+  "goal": "summarize",
+  "spec": "acd2314eaeb0addc",
+  "inputs": {
+    "article": "Iris is a new programming language built around LLMs. It measures goals in absolutes, freezes what models produce, and replays it without a model."
+  },
+  "output": {
+    "title": "Iris: a language for LLM work",
+    "bullets": [
+      "Built around LLMs",
+      "Measures goals in absolutes",
+      "Freezes and replays outputs"
+    ],
+    "sentiment": "positive"
+  },
+  "model": "scripted-replies",
+  "provider": "script:examples/summarize.script",
+  "attempts": 3,
+  "solved_at": "2026-11-22T05:08:16Z",
+  "scoreboard": {
+    "met": true,
+    "passed": 5,
+    "total": 5,
+    "progress": 1.0,
+    "broken": "",
+    "checks": [
+      {
+        "check": "len(result.bullets) == 3",
+        "message": "",
+        "pass": true,
+        "detail": "",
+        "distance": 0.0
+      },
+      {
+        "check": "all(len(b) <= 60 for b in result.bullets)",
+        "message": "each bullet fits on one line",
+        "pass": true,
+        "detail": "",
+        "distance": 0.0
+      },
+      {
+        "check": "result.sentiment in [\"positive\", \"neutral\", \"negative\"]",
+        "message": "",
+        "pass": true,
+        "detail": "",
+        "distance": 0.0
+      },
+      {
+        "check": "len(result.title) > 0 and len(result.title) <= 40",
+        "message": "",
+        "pass": true,
+        "detail": "",
+        "distance": 0.0
+      },
+      {
+        "check": "\"Iris\" in result.title",
+        "message": "",
+        "pass": true,
+        "detail": "",
+        "distance": 0.0
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+Here's the implementation:
+
+```python
+def slugify(title: str) -> str:
+    out = ""
+    for ch in title.lower():
+        if ch.isalnum():
+            out += ch
+        else:
+            out += "-"
+    return out
+```
+%%%
+```iris
+def slugify(title: str) -> str:
+    words = []
+    current = ""
+    for ch in title.lower():
+        if ch.isalnum() && ord(ch) < 128:
+            current += ch
+        else if current != "":
+            words.push(current)
+            current = ""
+    if current != "":
+        words.append(current)
+    return "-".join(words)
+```

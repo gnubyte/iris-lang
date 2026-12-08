@@ -1,0 +1,9 @@
+def parse_kv(line: str) -> Result[tuple[str, int]]:
+    parts = line.split("=")
+    if len(parts) != 2:
+        return Err("expected key=value")
+    key = parts[0].strip()
+    if key == "":
+        return Err("empty key")
+    value = int(parts[1].strip())?
+    return (key, value)

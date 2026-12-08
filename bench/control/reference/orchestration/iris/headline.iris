@@ -1,0 +1,23 @@
+class Headline:
+    title: str
+    bullets: list[str]
+
+goal headline(article: str) -> Headline:
+    """Write a headline and a three-bullet summary of the article."""
+    attempts = 3
+    check len(result.title) > 0 and len(result.title) <= 60
+    check len(result.bullets) == 3
+    check all(len(b) > 0 and len(b) <= 80 for b in result.bullets)
+
+def main() uses env, fs, llm:
+    match fs.read(env.args()[0]):
+        case Err(e):
+            print("unmet: cannot read the input:", e.msg)
+            exit(1)
+        case Ok(article):
+            match headline(article):
+                case Ok(h):
+                    print(json.dumps(h))
+                case Err(e):
+                    print("unmet:", e.msg)
+                    exit(1)

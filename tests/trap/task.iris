@@ -1,0 +1,7 @@
+# expect-trap: awaited task failed
+def boom(n: int) -> int:
+    xs = [1]
+    return xs[n]
+
+t = spawn boom(3)
+print(await t)

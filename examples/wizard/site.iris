@@ -1,0 +1,167 @@
+# A 4-step order wizard, served by Iris itself.
+# It is the target of the browser goal in order.iris: validation errors,
+# dropdowns, radio buttons, pre-ticked checkboxes, a review page and a
+# confirmation page with a generated code.
+
+CSS = """
+body { font-family: system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; color: #1b1b1f; }
+label { display: block; margin: .7rem 0 .2rem; }
+input[type=text], input[type=email], input[type=tel], input[type=number], select, textarea { width: 100%; padding: .45rem; box-sizing: border-box; font: inherit; }
+.inline label { display: inline; margin-right: 1rem; }
+.error { color: #b00020; font-weight: 600; }
+.steps { color: #666; }
+button { margin-top: 1.2rem; padding: .55rem 1.2rem; font: inherit; }
+table { border-collapse: collapse; width: 100%; }
+td { border-bottom: 1px solid #ddd; padding: .3rem .2rem; }
+"""
+
+STATES = ["CA", "NY", "TX", "WA"]
+SPEEDS = ["standard", "express", "overnight"]
+PLANS = ["basic", "pro", "team"]
+
+def esc(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+def val(state: dict[str, str], key: str) -> str:
+    return esc(state.get(key, ""))
+
+def layout(title: str, step: int, body: str, error: str) -> Response:
+    err = ""
+    if error != "":
+        err = f'<p class="error" role="alert">{esc(error)}</p>'
+    html = f"""<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title><style>{CSS}</style></head>
+<body><p class="steps">Step {step} of 4</p><h1>{title}</h1>{err}{body}</body></html>"""
+    return http.html(html)
+
+def options(choices: list[str], selected: str) -> str:
+    out = '<option value="">Choose...</option>'
+    for c in choices:
+        mark = " selected" if c == selected else ""
+        shown = c.upper() if len(c) == 2 else c.capitalize()
+        out += f'<option value="{c}"{mark}>{shown}</option>'
+    return out
+
+def page_details(state: dict[str, str], error: str = "") -> Response:
+    body = f"""<form method="post" action="/details">
+<label for="full_name">Full name</label><input type="text" id="full_name" name="full_name" value="{val(state, 'full_name')}">
+<label for="email">Email</label><input type="email" id="email" name="email" value="{val(state, 'email')}">
+<label for="phone">Phone</label><input type="tel" id="phone" name="phone" value="{val(state, 'phone')}">
+<button type="submit">Continue</button></form>"""
+    return layout("Your details", 1, body, error)
+
+def page_shipping(state: dict[str, str], error: str = "") -> Response:
+    radios = ""
+    current = state.get("speed", "standard")
+    for sp in SPEEDS:
+        mark = " checked" if sp == current else ""
+        radios += f'<label><input type="radio" name="speed" value="{sp}"{mark}> {sp.capitalize()}</label>'
+    body = f"""<form method="post" action="/shipping">
+<label for="address">Street address</label><input type="text" id="address" name="address" value="{val(state, 'address')}">
+<label for="city">City</label><input type="text" id="city" name="city" value="{val(state, 'city')}">
+<label for="state">State</label><select id="state" name="state">{options(STATES, state.get('state', ''))}</select>
+<label for="zip">ZIP code</label><input type="text" id="zip" name="zip" value="{val(state, 'zip')}">
+<fieldset class="inline"><legend>Delivery speed</legend>{radios}</fieldset>
+<a href="/">Back</a> <button type="submit">Continue</button></form>"""
+    return layout("Shipping", 2, body, error)
+
+def page_options(state: dict[str, str], error: str = "") -> Response:
+    gift = " checked" if state.get("gift_wrap", "false") == "true" else ""
+    news = " checked" if state.get("newsletter", "true") == "true" else ""
+    body = f"""<form method="post" action="/options">
+<label for="plan">Plan</label><select id="plan" name="plan">{options(PLANS, state.get('plan', ''))}</select>
+<label for="quantity">Quantity</label><input type="number" id="quantity" name="quantity" min="1" value="{val(state, 'quantity')}">
+<label><input type="checkbox" name="gift_wrap" value="yes"{gift}> Gift wrap</label>
+<label><input type="checkbox" name="newsletter" value="yes"{news}> Send me the newsletter</label>
+<label for="notes">Delivery notes</label><textarea id="notes" name="notes" rows="3">{val(state, 'notes')}</textarea>
+<a href="/shipping">Back</a> <button type="submit">Continue</button></form>"""
+    return layout("Options", 3, body, error)
+
+def page_review(state: dict[str, str], error: str = "") -> Response:
+    rows = ""
+    for key in ["full_name", "email", "phone", "address", "city", "state", "zip", "speed", "plan", "quantity", "gift_wrap", "newsletter", "notes"]:
+        rows += f"<tr><td>{key}</td><td>{val(state, key)}</td></tr>"
+    body = f"""<table>{rows}</table>
+<p><a href="/">Edit details</a> | <a href="/shipping">Edit shipping</a> | <a href="/options">Edit options</a></p>
+<form method="post" action="/place">
+<label><input type="checkbox" name="confirm" value="yes"> I confirm these details are correct</label>
+<button type="submit">Place order</button></form>"""
+    return layout("Review your order", 4, body, error)
+
+def confirmation_code(state: dict[str, str]) -> str:
+    n = 7
+    for ch in state.get("email", "") + state.get("zip", ""):
+        n = (n * 31 + ord(ch)) % 1000000
+    return f"IR-{n:06d}"
+
+def page_done(state: dict[str, str]) -> Response:
+    body = f"""<p>Thank you, {val(state, 'full_name')}.</p>
+<p>Confirmation code: <strong id="code">{confirmation_code(state)}</strong></p>
+<p>A receipt was sent to <span id="receipt-email">{val(state, 'email')}</span>.</p>"""
+    html = f"""<!doctype html><html><head><meta charset="utf-8"><title>Order confirmed</title><style>{CSS}</style></head>
+<body><h1>Order confirmed</h1>{body}</body></html>"""
+    return http.html(html)
+
+def handle(req: Request, mut state: dict[str, str], swapped: bool) -> Response:
+    if req.method == "GET":
+        if req.path == "/":
+            return page_details(state)
+        if req.path == "/shipping":
+            return page_shipping(state)
+        if req.path == "/options":
+            return page_options(state)
+        if req.path == "/review":
+            return page_review(state)
+        if req.path == "/done" and state.get("placed", "") == "true":
+            return page_done(state)
+        if req.path == "/api/order":
+            return http.json_response(state)
+        return http.text("not found", 404)
+    form = req.form()
+    if req.path == "/details":
+        for key in ["full_name", "email", "phone"]:
+            state[key] = form.get(key, "").strip()
+        if state["full_name"] == "":
+            return page_details(state, "Please enter your full name.")
+        if "@" not in state["email"] or "." not in state["email"]:
+            return page_details(state, "Please enter a valid email address.")
+        return http.redirect("/options" if swapped else "/shipping")
+    if req.path == "/shipping":
+        for key in ["address", "city", "state", "zip", "speed"]:
+            state[key] = form.get(key, "").strip()
+        if state["address"] == "" or state["city"] == "":
+            return page_shipping(state, "Street address and city are required.")
+        if state["state"] == "":
+            return page_shipping(state, "Please choose a state.")
+        if len(state["zip"]) != 5 or not state["zip"].isdigit():
+            return page_shipping(state, "ZIP code must be exactly 5 digits.")
+        return http.redirect("/review" if swapped else "/options")
+    if req.path == "/options":
+        state["plan"] = form.get("plan", "")
+        state["quantity"] = form.get("quantity", "").strip()
+        state["gift_wrap"] = "true" if "gift_wrap" in form else "false"
+        state["newsletter"] = "true" if "newsletter" in form else "false"
+        state["notes"] = form.get("notes", "").strip()
+        if state["plan"] == "":
+            return page_options(state, "Please choose a plan.")
+        if int(state["quantity"]).unwrap_or(0) < 1:
+            return page_options(state, "Quantity must be at least 1.")
+        return http.redirect("/shipping" if swapped else "/review")
+    if req.path == "/place":
+        if "confirm" not in form:
+            return page_review(state, "Please confirm the details before placing the order.")
+        state["placed"] = "true"
+        return http.redirect("/done")
+    return http.text("not found", 404)
+
+def serve(server: Server, swapped: bool = False) -> Result[None] uses net:
+    """Serve the wizard until the server is closed. One shopper at a time.
+    With `swapped`, the options step comes before shipping (a simulated redesign)."""
+    state: dict[str, str] = {}
+    while True:
+        req = server.accept()
+        if req is None:
+            break
+        server.reply(req, handle(req, state, swapped))
+    return Ok(None)

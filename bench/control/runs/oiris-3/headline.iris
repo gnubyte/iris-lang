@@ -1,0 +1,27 @@
+class Headline:
+    title: str
+    bullets: list[str]
+
+goal headline(article: str) -> Headline:
+    """Write a short title and exactly three summary bullets for the article, for a busy reader."""
+    attempts = 3
+    check len(result.title) > 0
+    check len(result.title) <= 60, "title must be 1 to 60 characters"
+    check len(result.bullets) == 3, "bullets must have exactly 3 entries"
+    check all(len(b) > 0 and len(b) <= 80 for b in result.bullets), "each bullet must be 1 to 80 characters"
+
+def read_input(path: str) -> str uses fs:
+    return fs.read(path).unwrap_or("")
+
+def main() uses env, fs, llm:
+    path = env.args()[0]
+    text = read_input(path)
+    match headline(text.strip()):
+        case Ok(h):
+            print(json.dumps(h))
+            exit(0)
+        case Err(e):
+            print("unmet " + e.msg)
+            exit(1)
+
+main()

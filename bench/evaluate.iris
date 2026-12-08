@@ -1,0 +1,205 @@
+# One command that measures a model on everything Iris asks of one.
+#
+#   iris run bench/evaluate.iris -- <iris executable> <provider> <model> [label]
+#
+#   iris run bench/evaluate.iris -- target/release/iris.exe ollama qwen3.8:27b
+#   iris run bench/evaluate.iris -- iris "openai:http://127.0.0.1:8000/v1" my-model
+#
+# Run it from the repository root. It works in a scratch copy (bench/results/<label>/work),
+# so nothing recorded in the repository is overwritten, and writes bench/results/<label>.md:
+#
+#   1. fluency    the 12 code goals of bench/suite.iris, written from the one-page primer
+#   2. value      a value goal with checks (examples/summarize.iris)
+#
+# "Attempts" counts replies for code and value goals, and whole sessions for the browser
+# goal (one session is many single-step replies; the step count is in the result).
+#   3. browser    the 4-step order wizard as an action goal, live; then the frozen trace
+#                 replayed with no model, with new inputs, and with an invalid input
+#   4. desktop    the native Windows form as a measured goal (Windows only)
+#
+# A slow local model needs more than two minutes per reply: set IRIS_TIMEOUT=900 first.
+# With the `file:<dir>` provider each part gets its own sub-folder of <dir>.
+
+class Part:
+    name: str
+    result: str
+    calls: int
+    seconds: float
+    notes: list[str] = []
+
+def slug(text: str) -> str:
+    out = ""
+    for c in text.lower():
+        out += c if c.isalnum() else "-"
+    return out.strip("-")
+
+def copy_tree(src: str, dst: str, skip: list[str]) -> Result[None] uses fs:
+    """Copy the text files of a folder (artifacts and logs of earlier runs are left behind)."""
+    fs.mkdir(dst)?
+    for name in fs.list(src)?:
+        if name in skip:
+            continue
+        a = f"{src}/{name}"
+        b = f"{dst}/{name}"
+        if fs.is_dir(a):
+            copy_tree(a, b, skip)?
+        else:
+            match fs.read(a):
+                case Ok(text):
+                    fs.write(b, text)?
+                case Err(e):
+                    continue
+    return Ok(None)
+
+def part_provider(provider: str, part: str) -> str:
+    return f"{provider}/{part}" if provider.startswith("file:") else provider
+
+def attempts(root: str, goal: str) -> tuple[int, bool, int, int] uses fs:
+    """From the run log of a project folder: model calls for a goal, and its last scoreboard."""
+    calls = 0
+    met = False
+    passed = 0
+    total = 0
+    match fs.read(f"{root}/.iris/runs/attempts.jsonl"):
+        case Ok(text):
+            for row in text.splitlines():
+                match json.loads(row):
+                    case Ok(j):
+                        g = j.get("goal")
+                        if g is not None and g.as_str() == goal:
+                            calls += 1
+                            met = (j.get("met") or j).as_bool() or False
+                            passed = (j.get("passed") or j).as_int() or 0
+                            total = (j.get("total") or j).as_int() or 0
+                    case Err(e):
+                        continue
+        case Err(e):
+            calls = 0
+    return (calls, met, passed, total)
+
+def last_lines(text: str, n: int) -> list[str]:
+    rows = [r for r in text.replace("\r\n", "\n").strip().split("\n") if r.strip() != ""]
+    return rows[-n:] if len(rows) > n else rows
+
+def fluency(iris: str, work: str, provider: str, model: str) -> Result[Part] uses proc, time:
+    t0 = time.monotonic()
+    r = proc.run([iris, "solve", f"{work}/bench/suite.iris", "--resolve", "--provider", part_provider(provider, "fluency"), "--model", model, "--json"])?
+    part = Part("fluency: 12 functions from the one-page primer", "no report", 0, time.monotonic() - t0)
+    end = r.stdout.find("\n}")
+    if end < 0:
+        part.notes = last_lines(r.stderr, 6)
+        return part
+    report = json.loads(r.stdout[:end + 2])?
+    goals = (report.get("goals") or report).as_int() or 0
+    met = (report.get("met") or report).as_int() or 0
+    first = (report.get("met_on_first_attempt") or report).as_int() or 0
+    compiled = (report.get("first_reply_compiled") or report).as_int() or 0
+    part.calls = (report.get("model_calls") or report).as_int() or 0
+    fixes = (report.get("autofixes") or report).as_int() or 0
+    part.result = f"{met}/{goals} goals met, {first}/{goals} on the first attempt, first reply compiled {compiled}/{goals}, {fixes} automatic fix(es)"
+    rows = report.get("results")
+    if rows is not None:
+        for row in rows.as_list() or []:
+            name = (row.get("goal") or row).as_str() or "?"
+            ok = (row.get("met") or row).as_bool() or False
+            tries = (row.get("attempts") or row).as_int() or 0
+            if not ok or tries > 1:
+                part.notes.append(f"`{name}`: {'met' if ok else 'NOT met'} after {tries} attempt(s)")
+    return part
+
+def value_goal(iris: str, work: str, provider: str, model: str) -> Result[Part] uses proc, time, fs:
+    root = f"{work}/examples"
+    t0 = time.monotonic()
+    r = proc.run([iris, "run", f"{root}/summarize.iris", "--resolve", "--provider", part_provider(provider, "value"), "--model", model])?
+    (calls, met, passed, total) = attempts(root, "summarize")
+    part = Part("value goal: a summary that must satisfy its checks", "", calls, time.monotonic() - t0)
+    part.result = f"{'met' if met and r.code == 0 else 'NOT met'} ({passed}/{total} checks) after {calls} reply(ies)"
+    part.notes = last_lines(r.stdout if r.code == 0 else r.stderr, 5)
+    return part
+
+def browser_goal(iris: str, work: str, provider: str, model: str) -> Result[Part] uses proc, time, fs:
+    root = f"{work}/examples/wizard"
+    t0 = time.monotonic()
+    live = proc.run([iris, "run", f"{root}/order.iris", "--resolve", "--provider", part_provider(provider, "browser"), "--model", model])?
+    (calls, met, passed, total) = attempts(root, "place_order")
+    part = Part("browser: 4-step order wizard, every field verified", "", calls, time.monotonic() - t0)
+    steps = 0
+    match fs.read(f"{root}/frozen/place_order.trace.json"):
+        case Ok(trace):
+            steps = trace.count('"tool"')
+        case Err(e):
+            steps = 0
+    done = live.code == 0 and "order placed" in live.stdout
+    part.result = f"{'completed' if done else 'NOT completed'}: {passed}/{total} checks, {steps} recorded step(s), {calls} model session(s)"
+    part.notes = last_lines(live.stdout if done else live.stdout + "\n" + live.stderr, 4)
+    if done:
+        # The accepted trace must replay with no model at all, also for inputs it has not seen.
+        again = proc.run([iris, "run", f"{root}/order.iris", "--frozen"])?
+        fresh = proc.run([iris, "run", f"{root}/order.iris", "--frozen", "--", "grace@hopper.dev", "10001"])?
+        wrong = proc.run([iris, "run", f"{root}/order.iris", "--frozen", "--", "grace@hopper.dev", "9410"])?
+        part.notes.append(f"replay without a model: {'ok' if again.code == 0 and 'order placed' in again.stdout else 'FAILED'}")
+        part.notes.append(f"replay with new inputs: {'ok' if fresh.code == 0 and 'grace@hopper.dev' in fresh.stdout and '10001' in fresh.stdout else 'FAILED'}")
+        part.notes.append(f"replay with an invalid ZIP is reported, not papered over: {'ok' if 'ZIP code must be exactly 5 digits' in wrong.stdout + wrong.stderr else 'FAILED'}")
+    return part
+
+def desktop_goal(iris: str, work: str, provider: str, model: str) -> Result[Part] uses proc, time, fs:
+    root = f"{work}/examples/desktop"
+    t0 = time.monotonic()
+    r = proc.run([iris, "run", f"{root}/claim.iris", "--resolve", "--provider", part_provider(provider, "desktop"), "--model", model])?
+    (calls, met, passed, total) = attempts(root, "file_claim")
+    part = Part("desktop: file a claim in a native Windows form", "", calls, time.monotonic() - t0)
+    part.result = f"{'met' if met and r.code == 0 else 'NOT met'} ({passed}/{total} checks) after {calls} reply(ies)"
+    part.notes = last_lines(r.stdout if r.code == 0 else r.stdout + "\n" + r.stderr, 4)
+    return part
+
+def main() -> Result[None] uses proc, time, env, fs:
+    args = env.args()
+    if len(args) < 3:
+        print("usage: iris run bench/evaluate.iris -- <iris executable> <provider> <model> [label]")
+        return Err("missing arguments")
+    iris = args[0]
+    provider = args[1]
+    model = args[2]
+    label = slug(args[3] if len(args) > 3 else model)
+    out_dir = f"bench/results/{label}"
+    work = f"{out_dir}/work"
+    fs.mkdir("bench/results")?
+    fs.mkdir(out_dir)?
+    if fs.exists(work):
+        return Err(f"{work} already exists: remove it, or pass another label as the fourth argument")
+    # A clean copy: no frozen artifacts and no logs from earlier models.
+    fs.mkdir(work)?
+    fs.mkdir(f"{work}/bench")?
+    fs.write(f"{work}/bench/suite.iris", fs.read("bench/suite.iris")?)?
+    copy_tree("examples", f"{work}/examples", ["frozen", ".iris"])?
+    parts: list[Part] = []
+    started = time.monotonic()
+    print(f"evaluating `{model}` through `{provider}` in {work}")
+    for step in ["fluency", "value", "browser", "desktop"]:
+        if step == "desktop" and env.get("OS") != "Windows_NT":
+            continue
+        print(f"  {step} ...")
+        result = fluency(iris, work, provider, model) if step == "fluency" else value_goal(iris, work, provider, model) if step == "value" else browser_goal(iris, work, provider, model) if step == "browser" else desktop_goal(iris, work, provider, model)
+        match result:
+            case Ok(part):
+                print(f"    {part.result}")
+                parts.append(part)
+            case Err(e):
+                print(f"    could not run: {e.msg}")
+                parts.append(Part(step, f"could not run: {e.msg}", 0, 0.0))
+    lines = [f"# Iris evaluation: `{model}`", "", f"Provider `{provider}`; total time {(time.monotonic() - started) / 60:.1f} min. Produced by `bench/evaluate.iris`; raw logs, model replies and frozen artifacts are in `{work}`.", "", "| Part | Result | Attempts | Time |", "|---|---|---|---|"]
+    for p in parts:
+        lines.append(f"| {p.name} | {p.result} | {p.calls} | {p.seconds:.0f} s |")
+    for p in parts:
+        if len(p.notes) > 0:
+            lines.append("")
+            lines.append(f"**{p.name}**")
+            lines.append("")
+            for n in p.notes:
+                lines.append(f"* {n}")
+    report = "\n".join(lines) + "\n"
+    fs.write(f"bench/results/{label}.md", report)?
+    print("")
+    print(report)
+    print(f"written: bench/results/{label}.md")
+    return Ok(None)

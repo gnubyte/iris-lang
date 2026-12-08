@@ -1,0 +1,3 @@
+# expect-trap: index 5 is out of range for a list of length 3
+xs = [1, 2, 3]
+print(xs[5])

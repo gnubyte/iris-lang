@@ -1,0 +1,4 @@
+def top_k(counts: dict[str, int], k: int) -> list[str]:
+    keys = sorted(counts.keys())
+    ranked = sorted(keys, key=lambda key: -counts[key])
+    return ranked[:k]

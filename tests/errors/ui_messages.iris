@@ -1,0 +1,56 @@
+# expect: E0207, E0304, E0360, E0361, E0362
+# An app with typed messages: every element must send a `Msg`, and a value handler must put
+# the element's text straight into one.
+enum Msg:
+    Add
+    Draft(text: str)
+    SetAge(years: int)
+    Rename(id: int, name: str)
+    Later(run: fn(int) -> int)
+
+enum Other:
+    Ping
+
+class Model:
+    draft: str = ""
+    age: int = 0
+
+def init() -> Model:
+    return Model()
+
+def update(mut model: Model, msg: Msg):
+    match msg:
+        case Add:
+            model.age += 1
+        case Draft(text):
+            model.draft = text
+        case SetAge(years):
+            model.age = years
+        case Rename(_, name):
+            model.draft = name
+        case Later(run):
+            model.age = run(model.age)
+
+def clean(text: str) -> Msg:
+    return Msg.Draft(text.strip())
+
+def view(model: Model) -> Node:
+    trimmed = lambda text: Msg.Draft(text)
+    stray = Msg.Draft
+    return ui.column([
+        ui.button("Add", "add"),
+        ui.button("Ping", Other.Ping),
+        ui.button("Count", 42),
+        ui.input(model.draft, "draft", on_enter="add"),
+        ui.input(model.draft, lambda text: Msg.SetAge(int(text).unwrap_or(0))),
+        ui.input(model.draft, lambda text: Msg.Draft(text.strip())),
+        ui.input(model.draft, lambda text: Msg.Rename(len(text), text)),
+        ui.input(model.draft, lambda text: Msg.Add),
+        ui.input(model.draft, trimmed),
+        ui.input(model.draft, clean),
+        ui.input(model.draft, Msg.Rename),
+        ui.input(model.draft, Msg.Draft),
+        ui.input(model.draft, lambda text: Msg.Rename(1, text), on_enter=Msg.Add),
+        ui.input(model.draft, lambda a, b: Msg.Rename(a, b)),
+        ui.paragraph(str(stray)),
+    ])

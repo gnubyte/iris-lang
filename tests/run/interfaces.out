@@ -1,0 +1,15 @@
+10.0 ['circle 3.0', 'rect 6.0', 'unit 1.0']
+circle 12.0 unit 0.0 rect 24.0 circle 27.0 rect 100.0
+15.0 3.0 rect 4.0 True
+rect True True Rect(w=2.0, h=3.0)
+['circle', 'rect', 'unit'] 1.0 None [{"r":1.0},{"w":2.0,"h":3.0},"Square"]
+Balloon(radius=3.0) Balloon(radius=6.0) 3.0 6.0
+[Balloon(radius=3.5), Budget(spent=4.5, log=[2.5, 1.0, 1.0])] [3.5, 4.5]
+[3, 2, 1] [7, 8] [] Countdown(n=0) []
+2 1 None Countdown(n=0)
+6.0 [6.0, 12.0, 2.0] unit
+saved 2
+True memory
+CBA! ['upper', 'reverse', 'suffix !'] x?
+siri
+[3.0, 6.0, 1.0]

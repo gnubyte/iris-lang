@@ -1,0 +1,53 @@
+# Tests on Windows, macOS and Linux for every branch and pull request.
+# main is tested by release.yml, which calls this workflow before it builds the installers.
+name: CI
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          rustc --version
+
+      - name: Build
+        shell: bash
+        run: cargo build --release
+
+      - name: Web runtime
+        shell: bash
+        run: cargo rustc --lib --release --target wasm32-unknown-unknown --crate-type cdylib -- -C link-arg=-zstack-size=16777216
+
+      - name: Tests
+        shell: bash
+        run: cargo test --release
+
+      - name: Smoke test
+        shell: bash
+        run: |
+          cp target/wasm32-unknown-unknown/release/iris_rt.wasm target/release/iris_web.wasm
+          IRIS=target/release/iris
+          printf 'def main():\n    print("hello from iris")\n' > hello.iris
+          $IRIS run hello.iris
+          $IRIS check hello.iris
+          $IRIS primer | head -5

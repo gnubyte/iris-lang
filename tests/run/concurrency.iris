@@ -1,0 +1,47 @@
+# Tasks run in parallel on real threads; values are never shared mutably.
+def slow_square(n: int) -> int uses time:
+    time.sleep(0.2)
+    return n * n
+
+def count_primes(limit: int) -> int:
+    count = 0
+    for n in range(2, limit):
+        is_prime = True
+        d = 2
+        while d * d <= n:
+            if n % d == 0:
+                is_prime = False
+                break
+            d += 1
+        if is_prime:
+            count += 1
+    return count
+
+def risky(n: int) -> Result[int]:
+    if n < 0:
+        return Err("negative")
+    return n * 2
+
+def main() uses time:
+    start = time.monotonic()
+    tasks = [spawn slow_square(i) for i in range(8)]
+    squares = await tasks
+    elapsed = time.monotonic() - start
+    print(squares)
+    print("eight 0.2s sleeps took under 1s:", elapsed < 1.0)
+
+    # CPU-bound work in parallel
+    a = spawn count_primes(20000)
+    b = spawn count_primes(30000)
+    print(await a, await b)
+
+    # A task's data is its own copy
+    data = [1, 2, 3]
+    t = spawn sum(data)
+    data.append(100)
+    print(await t, data)
+
+    # Results travel through tasks like any other value
+    r1 = spawn risky(21)
+    r2 = spawn risky(-1)
+    print(await r1, await r2)

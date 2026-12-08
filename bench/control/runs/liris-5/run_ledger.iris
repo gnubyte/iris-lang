@@ -1,0 +1,66 @@
+def parse_amount(s: str) -> int:
+    if s == "":
+        return 0
+    for ch in s:
+        if ch not in "0123456789":
+            return 0
+    return int(s).unwrap_or(0)
+
+
+def run_ledger(lines: list[str]) -> Summary:
+    bal: dict[str, int] = {}
+    frozen: dict[str, bool] = {}
+    rejected: list[int] = []
+    fees = 0
+    for idx, line in enumerate(lines):
+        n = idx + 1
+        words = [w for w in line.split(" ") if w != ""]
+        if len(words) == 0:
+            continue
+        cmd = words[0]
+        ok = False
+        if cmd == "open" and len(words) == 3:
+            amt = parse_amount(words[2])
+            if amt > 0 and words[1] not in bal:
+                bal[words[1]] = amt
+                ok = True
+        elif cmd == "deposit" and len(words) == 3:
+            amt = parse_amount(words[2])
+            if amt > 0 and words[1] in bal:
+                bal[words[1]] = bal[words[1]] + amt
+                ok = True
+        elif cmd == "withdraw" and len(words) == 3:
+            amt = parse_amount(words[2])
+            name = words[1]
+            if amt > 0 and name in bal and not frozen.get(name, False) and bal[name] >= amt:
+                bal[name] = bal[name] - amt
+                ok = True
+        elif cmd == "transfer" and len(words) == 4:
+            src = words[1]
+            dst = words[2]
+            amt = parse_amount(words[3])
+            if amt > 0 and src != dst and src in bal and dst in bal and not frozen.get(src, False):
+                fee = 0
+                if amt >= 1000:
+                    fee = amt // 100
+                if bal[src] >= amt + fee:
+                    bal[src] = bal[src] - amt - fee
+                    bal[dst] = bal[dst] + amt
+                    fees = fees + fee
+                    ok = True
+        elif cmd == "freeze" and len(words) == 2:
+            if words[1] in bal and not frozen.get(words[1], False):
+                frozen[words[1]] = True
+                ok = True
+        elif cmd == "unfreeze" and len(words) == 2:
+            if words[1] in bal and frozen.get(words[1], False):
+                frozen[words[1]] = False
+                ok = True
+        elif cmd == "close" and len(words) == 2:
+            name = words[1]
+            if name in bal and bal[name] == 0 and not frozen.get(name, False):
+                bal.pop(name)
+                ok = True
+        if not ok:
+            rejected.append(n)
+    return Summary(bal, rejected, fees)

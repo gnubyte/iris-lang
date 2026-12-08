@@ -1,0 +1,12 @@
+def rle(s: str) -> str:
+    out = ""
+    i = 0
+    n = len(s)
+    while i < n:
+        ch = s[i]
+        j = i
+        while j < n and s[j] == ch:
+            j += 1
+        out = out + ch + str(j - i)
+        i = j
+    return out

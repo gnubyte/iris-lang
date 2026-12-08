@@ -1,0 +1,10 @@
+def evaluate(e: Expr) -> float:
+    match e:
+        case Expr.Num(v):
+            return v
+        case Expr.Add(left, right):
+            return evaluate(left) + evaluate(right)
+        case Expr.Mul(left, right):
+            return evaluate(left) * evaluate(right)
+        case Expr.Neg(inner):
+            return -evaluate(inner)

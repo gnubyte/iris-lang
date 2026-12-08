@@ -1,0 +1,18 @@
+{
+ "run_ledger": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "large"
+ },
+ "run_vm": {
+  "passed": false,
+  "compiled": false,
+  "fixes": 0,
+  "detail": [
+   "E0205: `int` has no method `unwrap_or`"
+  ],
+  "tier": "large"
+ }
+}

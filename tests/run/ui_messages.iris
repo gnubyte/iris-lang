@@ -1,0 +1,119 @@
+# Typed UI messages: an app declares an enum of what can happen, `update` matches on it, and
+# the builders attach messages to elements as data. (String events: tests/run/ui_events.iris.)
+# This file has a `main`, so `iris run` executes it instead of opening the app.
+
+class Item:
+    id: int
+    name: str
+    qty: int = 1
+
+class Model:
+    items: list[Item] = []
+    draft: str = ""
+    next_id: int = 1
+    only_low: bool = False
+    note: str = ""
+
+enum Msg:
+    Draft(text: str)
+    Add
+    Rename(id: int, name: str)
+    More(id: int)
+    Remove(id: int)
+    OnlyLow(on: str)
+    Note(text: str)
+    Reset
+
+def init() -> Model:
+    return Model([Item(1, "tea"), Item(2, "rice", 3)], "", 3)
+
+def update(mut model: Model, msg: Msg):
+    match msg:
+        case Draft(text):
+            model.draft = text
+        case Add:
+            name = model.draft.strip()
+            if name != "":
+                model.items.append(Item(model.next_id, name))
+                model.next_id += 1
+                model.draft = ""
+        case Rename(id, name):
+            for it in mut model.items:
+                if it.id == id:
+                    it.name = name
+        case More(id):
+            for it in mut model.items:
+                if it.id == id:
+                    it.qty += 1
+        case Remove(id):
+            model.items = [it for it in model.items if it.id != id]
+        case OnlyLow(on):
+            model.only_low = on == "true"
+        case Note(text):
+            model.note = text.upper()             # conversions belong in `update`
+        case Reset:
+            model = init()
+
+def row(it: Item) -> Node:
+    return ui.row([
+        ui.input(it.name, lambda text: Msg.Rename(it.id, text)),     # more fields: say where the text goes
+        ui.paragraph(f"x{it.qty}"),
+        ui.button("+", Msg.More(it.id)),
+        ui.button("Remove", Msg.Remove(it.id)),
+    ])
+
+def view(model: Model) -> Node:
+    shown = [it for it in model.items if not model.only_low or it.qty < 2]
+    return ui.column([
+        ui.input(model.draft, Msg.Draft, placeholder="Add an item", on_enter=Msg.Add),
+        ui.button("Add", Msg.Add),
+        ui.checkbox("Only low stock", model.only_low, Msg.OnlyLow),
+        ui.select(["", "urgent"], model.note.lower(), Msg.Note),
+        ui.column([row(it) for it in shown]),
+        ui.button("Reset", Msg.Reset),
+    ])
+
+# A view helper that works for any message type.
+def danger_button[M](label: str, message: M) -> Node:
+    return ui.styled(ui.button(label, message), "danger")
+
+def main():
+    # messages are ordinary values: build, compare, print, convert to JSON
+    m = init()
+    for msg in [Msg.Draft("  milk "), Msg.Add, Msg.More(3), Msg.Rename(1, "green tea"), Msg.Remove(2), Msg.Note("urgent")]:
+        update(m, msg)
+    print(m.items, repr(m.draft), m.note)
+    print(Msg.More(3) == Msg.More(3), Msg.Add, json.dumps(Msg.Rename(1, "x")), json.dumps(Msg.Reset))
+
+    # a variant that carries data is a function of its fields wherever a function is expected
+    drafts = list(map(Msg.Draft, ["a", "b"]))
+    renames: list[fn(int, str) -> Msg] = [Msg.Rename]
+    print(drafts, renames[0](7, "seven"))
+
+    # what the builders render: the message travels as data in the page
+    print(ui.render(ui.button("Add", Msg.Add)))
+    print(ui.render(ui.button("+", Msg.More(3))))
+    print(ui.render(ui.checkbox("Only low stock", True, Msg.OnlyLow)))
+    print(ui.render(row(Item(9, "salt"))).replace(ui.escape(json.dumps(Msg.Rename(9, "?"))[:22]), "..."))
+    print(ui.render(danger_button("Reset", Msg.Reset)))
+    html = ui.render(view(m))
+    print(html.count("data-msg="), html.count("data-enter-msg="), html.count("data-on="))
+
+    update(m, Msg.Reset)
+    print(len(m.items), m.next_id)
+
+if __name__ == "__main__":
+    main()
+
+test "update handles every message":
+    m = init()
+    update(m, Msg.Draft("salt"))
+    update(m, Msg.Add)
+    assert [it.name for it in m.items] == ["tea", "rice", "salt"] and m.draft == ""
+    update(m, Msg.OnlyLow("true"))
+    assert m.only_low
+    update(m, Msg.Reset)
+    assert m == init()
+
+test "the view is a pure function of the model":
+    assert ui.render(view(init())) == ui.render(view(init()))

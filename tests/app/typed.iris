@@ -1,0 +1,54 @@
+# An app with typed messages, driven by tests/suite.rs through the same entry point the
+# desktop window and the WebAssembly page use (`App::event`). Not run by `iris run`.
+
+class Model:
+    name: str = ""
+    count: int = 0
+    step: str = "1"
+    loud: bool = False
+    notes: dict[int, str] = {}
+
+enum Msg:
+    Name(text: str)
+    Add
+    AddMany(n: int)
+    Step(value: str)
+    Loud(on: str)
+    Note(id: int, text: str)
+    Greet(text: str)
+
+def title() -> str:
+    return "Typed"
+
+def init() -> Model:
+    return Model()
+
+def update(mut model: Model, msg: Msg):
+    match msg:
+        case Name(text):
+            model.name = text
+        case Add:
+            model.count += int(model.step).unwrap_or(1)
+        case AddMany(n):
+            model.count += n
+        case Step(value):
+            model.step = value
+        case Loud(on):
+            model.loud = on == "true"
+        case Note(id, text):
+            model.notes[id] = text
+        case Greet(text):
+            model.name = f"hello {text}"
+
+def view(model: Model) -> Node:
+    shown = model.name.upper() if model.loud else model.name
+    return ui.column([
+        ui.heading(f"{shown}: {model.count}"),
+        ui.input(model.name, Msg.Name, placeholder="Name", on_enter=Msg.Greet),
+        ui.button("Add", Msg.Add),
+        ui.button("+10", Msg.AddMany(10)),
+        ui.select(["1", "2", "5"], model.step, Msg.Step),
+        ui.checkbox("Loud", model.loud, Msg.Loud),
+        ui.input(model.notes.get(7, ""), lambda text: Msg.Note(7, text)),
+        ui.paragraph(json.dumps(model.notes)),
+    ])

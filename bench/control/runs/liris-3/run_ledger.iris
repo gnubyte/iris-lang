@@ -1,0 +1,103 @@
+def parse_amount(s: str) -> int:
+    if s == "":
+        return 0
+    for ch in s:
+        if ch not in "0123456789":
+            return 0
+    return int(s).unwrap_or(0)
+
+
+def run_ledger(lines: list[str]) -> Summary:
+    balances: dict[str, int] = {}
+    frozen: dict[str, bool] = {}
+    rejected: list[int] = []
+    fees = 0
+    num = 0
+    for line in lines:
+        num += 1
+        words = [w for w in line.split(" ") if w != ""]
+        if len(words) == 0:
+            continue
+        cmd = words[0]
+        if cmd == "open":
+            if len(words) != 3:
+                rejected.append(num)
+                continue
+            name = words[1]
+            amt = parse_amount(words[2])
+            if amt == 0 or name in balances:
+                rejected.append(num)
+                continue
+            balances[name] = amt
+            continue
+        if cmd == "deposit":
+            if len(words) != 3:
+                rejected.append(num)
+                continue
+            name = words[1]
+            amt = parse_amount(words[2])
+            if amt == 0 or name not in balances:
+                rejected.append(num)
+                continue
+            balances[name] += amt
+            continue
+        if cmd == "withdraw":
+            if len(words) != 3:
+                rejected.append(num)
+                continue
+            name = words[1]
+            amt = parse_amount(words[2])
+            if amt == 0 or name not in balances or name in frozen or balances[name] < amt:
+                rejected.append(num)
+                continue
+            balances[name] -= amt
+            continue
+        if cmd == "transfer":
+            if len(words) != 4:
+                rejected.append(num)
+                continue
+            src = words[1]
+            dst = words[2]
+            amt = parse_amount(words[3])
+            fee = 0
+            if amt >= 1000:
+                fee = amt // 100
+            if amt == 0 or src == dst or src not in balances or dst not in balances or src in frozen or balances[src] < amt + fee:
+                rejected.append(num)
+                continue
+            balances[src] -= amt + fee
+            balances[dst] += amt
+            fees += fee
+            continue
+        if cmd == "freeze":
+            if len(words) != 2:
+                rejected.append(num)
+                continue
+            name = words[1]
+            if name not in balances or name in frozen:
+                rejected.append(num)
+                continue
+            frozen[name] = True
+            continue
+        if cmd == "unfreeze":
+            if len(words) != 2:
+                rejected.append(num)
+                continue
+            name = words[1]
+            if name not in balances or name not in frozen:
+                rejected.append(num)
+                continue
+            frozen.pop(name)
+            continue
+        if cmd == "close":
+            if len(words) != 2:
+                rejected.append(num)
+                continue
+            name = words[1]
+            if name not in balances or name in frozen or balances[name] != 0:
+                rejected.append(num)
+                continue
+            balances.pop(name)
+            continue
+        rejected.append(num)
+    return Summary(balances, rejected, fees)

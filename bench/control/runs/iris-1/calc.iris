@@ -1,0 +1,78 @@
+def calc_tokens(src: str) -> Result[list[str]]:
+    toks: list[str] = []
+    num = ""
+    for ch in src:
+        if ch.isdigit() or ch == ".":
+            num += ch
+        else:
+            if num != "":
+                toks.append(num)
+                num = ""
+            if ch == " ":
+                pass
+            elif ch == "+" or ch == "-" or ch == "*" or ch == "/" or ch == "(" or ch == ")":
+                toks.append(ch)
+            else:
+                return Err("unknown character")
+    if num != "":
+        toks.append(num)
+    return toks
+
+
+def calc_factor(toks: list[str], pos: int) -> Result[tuple[float, int]]:
+    if pos >= len(toks):
+        return Err("unexpected end of expression")
+    t = toks[pos]
+    if t == "-":
+        r = calc_factor(toks, pos + 1)?
+        return (-r[0], r[1])
+    if t == "(":
+        r = calc_expr(toks, pos + 1)?
+        p = r[1]
+        if p >= len(toks) or toks[p] != ")":
+            return Err("missing )")
+        return (r[0], p + 1)
+    v = float(t)?
+    return (v, pos + 1)
+
+
+def calc_term(toks: list[str], pos: int) -> Result[tuple[float, int]]:
+    r = calc_factor(toks, pos)?
+    value = r[0]
+    p = r[1]
+    while p < len(toks) and (toks[p] == "*" or toks[p] == "/"):
+        op = toks[p]
+        r = calc_factor(toks, p + 1)?
+        if op == "*":
+            value = value * r[0]
+        else:
+            if r[0] == 0.0:
+                return Err("division by zero")
+            value = value / r[0]
+        p = r[1]
+    return (value, p)
+
+
+def calc_expr(toks: list[str], pos: int) -> Result[tuple[float, int]]:
+    r = calc_term(toks, pos)?
+    value = r[0]
+    p = r[1]
+    while p < len(toks) and (toks[p] == "+" or toks[p] == "-"):
+        op = toks[p]
+        r = calc_term(toks, p + 1)?
+        if op == "+":
+            value = value + r[0]
+        else:
+            value = value - r[0]
+        p = r[1]
+    return (value, p)
+
+
+def calc(src: str) -> Result[float]:
+    toks = calc_tokens(src)?
+    if len(toks) == 0:
+        return Err("empty expression")
+    r = calc_expr(toks, 0)?
+    if r[1] != len(toks):
+        return Err("malformed expression")
+    return r[0]

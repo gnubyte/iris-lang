@@ -1,0 +1,30 @@
+class Slot:
+    day: str
+    hour: int
+
+class Proposal:
+    slots: list[Slot]
+
+goal propose(note: str) -> Proposal:
+    """Propose two meeting slots when the people in this note are free. Each slot has a day (Mon, Tue, Wed, Thu or Fri) and a whole hour from 9 to 16. The two slots must be on different days."""
+    attempts = 3
+    check len(result.slots) == 2, "slots must have exactly 2 entries"
+    check all(s.day in ["Mon", "Tue", "Wed", "Thu", "Fri"] for s in result.slots), "each day must be one of Mon, Tue, Wed, Thu, Fri"
+    check all(9 <= s.hour <= 16 for s in result.slots), "each hour must be between 9 and 16 inclusive"
+    check len({s.day for s in result.slots}) == 2, "the two slots must be on different days"
+
+def read_input(path: str) -> str uses fs:
+    return fs.read(path).unwrap_or("")
+
+def main() uses env, fs, llm:
+    path = env.args()[0]
+    text = read_input(path)
+    match propose(text.strip()):
+        case Ok(p):
+            print(json.dumps(p))
+            exit(0)
+        case Err(e):
+            print("unmet " + e.msg)
+            exit(1)
+
+main()

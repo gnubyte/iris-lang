@@ -1,0 +1,14 @@
+# iris:frozen goal=slugify spec=930c7e3e21683154 model=scripted-replies attempts=2 solved=2026-11-22T05:08:16Z
+# Written by a model, verified by the 5 check(s) of the goal. Regenerate with `iris solve --resolve`.
+def slugify(title: str) -> str:
+    words = []
+    current = ""
+    for ch in title.lower():
+        if ch.isalnum() and ord(ch) < 128:
+            current += ch
+        elif current != "":
+            words.append(current)
+            current = ""
+    if current != "":
+        words.append(current)
+    return "-".join(words)

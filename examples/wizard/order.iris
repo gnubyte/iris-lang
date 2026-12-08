@@ -1,0 +1,76 @@
+# The hardest case: a multi-step browser automation, measured in absolutes.
+#
+#   iris run examples/wizard/order.iris                 # a model drives the browser (needs a provider)
+#   iris run examples/wizard/order.iris --frozen        # replay the frozen trace: no model at all
+#   iris build examples/wizard/order.iris -o order.exe  # standalone executable of the replay
+import site
+
+class Order:
+    full_name: str
+    email: str
+    phone: str
+    address: str
+    city: str
+    state: str
+    zip: str
+    speed: str
+    plan: str
+    quantity: int
+    gift_wrap: bool
+    newsletter: bool
+    notes: str
+
+class Receipt:
+    code: str
+    email: str
+
+def flag(b: bool) -> str:
+    return "true" if b else "false"
+
+def expected_fields(o: Order) -> dict[str, str]:
+    """What must be in every form field when the order is placed."""
+    return {
+        "full_name": o.full_name, "email": o.email, "phone": o.phone,
+        "address": o.address, "city": o.city, "state": o.state, "zip": o.zip, "speed": o.speed,
+        "plan": o.plan, "quantity": str(o.quantity), "gift_wrap": flag(o.gift_wrap),
+        "newsletter": flag(o.newsletter), "notes": o.notes, "confirm": "true",
+    }
+
+goal place_order(page: Page, order: Order) -> Receipt:
+    """Complete the four-step order wizard with exactly the given order details,
+    confirm on the review page, place the order, and return the confirmation
+    code and the receipt email shown on the final page."""
+    steps = 60
+    attempts = 3
+    check page.url().endswith("/done"), "reached the confirmation page"
+    check len(page.trail()) >= 5, "walked through every step"
+    check page.entered() == expected_fields(order), "every field holds exactly the intended value"
+    check result.code == page.text("#code").unwrap_or("?"), "the returned code is the one on the page"
+    check result.code.startswith("IR-")
+    check result.email == order.email
+
+def demo_order() -> Order uses env:
+    args = env.args()
+    email = args[0] if len(args) > 0 else "ada@example.com"
+    zip_code = args[1] if len(args) > 1 else "94105"
+    return Order(
+        full_name="Ada Lovelace", email=email, phone="415-555-0100",
+        address="12 Analytical Way", city="San Francisco", state="CA", zip=zip_code, speed="express",
+        plan="pro", quantity=3, gift_wrap=True, newsletter=False, notes="Leave with the concierge.",
+    )
+
+def main() -> Result[None] uses net, browser, llm, env:
+    order = demo_order()
+    server = http.listen(0)?
+    # WIZARD_VARIANT=swapped simulates a site redesign (steps reordered) to exercise self-healing.
+    swapped = env.get("WIZARD_VARIANT") == "swapped"
+    _ = spawn site.serve(server, swapped)
+    page = browser.open(f"http://127.0.0.1:{server.port}/")?
+    receipt = place_order(page, order)?
+    print(f"order placed: {receipt.code} (receipt to {receipt.email})")
+
+    # Independent ground truth: what the server actually received.
+    received = http.get(f"http://127.0.0.1:{server.port}/api/order")?.json()?
+    print("server received zip:", received["zip"], "| plan:", received["plan"], "| newsletter:", received["newsletter"])
+    page.close()
+    return Ok(None)

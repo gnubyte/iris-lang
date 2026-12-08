@@ -1,0 +1,192 @@
+# Every construct shown in docs/LANGUAGE.md, executed. If the docs drift, this test fails.
+import lib.shapes
+
+enum Color:
+    Red
+    Green
+    Blue
+
+enum Tree:
+    Leaf(value: int)
+    Node(left: Tree, right: Tree)
+
+    def total(self) -> int:
+        match self:
+            case Leaf(v):
+                return v
+            case Node(l, r):
+                return l.total() + r.total()
+
+class Account:
+    owner: str
+    balance: float = 0.0
+    history: list[float] = []
+
+    def deposit(mut self, amount: float):
+        self.balance += amount
+        self.history.append(amount)
+
+    def summary(self) -> str:
+        return f"{self.owner}: {self.balance:.2f}"
+
+class Stack[T]:
+    items: list[T] = []
+
+    def push(mut self, x: T):
+        self.items.append(x)
+
+    def pop(mut self) -> T?:
+        return self.items.pop() if self.items else None
+
+    def map[U](self, f: fn(T) -> U) -> Stack[U]:
+        return Stack([f(x) for x in self.items])
+
+enum Maybe[T]:
+    Nothing
+    Just(value: T)
+
+interface Shape:
+    def area(self) -> float
+    def name(self) -> str
+
+class Circle:
+    r: float
+
+    def area(self) -> float:
+        return math.pi * self.r ** 2
+
+    def name(self) -> str:
+        return "circle"
+
+class Rect(Shape):
+    w: float
+    h: float
+
+    def area(self) -> float:
+        return self.w * self.h
+
+    def name(self) -> str:
+        return "rect"
+
+def total(shapes: list[Shape]) -> float:
+    return sum([s.area() for s in shapes])
+
+LIMIT = 3
+
+def first[T](xs: list[T], default: T) -> T:
+    return xs[0] if xs else default
+
+def describe(c: Color) -> str:
+    match c:
+        case Red:
+            return "warm"
+        case Green | Blue:
+            return "cool"
+
+def safe_ratio(a: int, b: int) -> Result[float]:
+    if b == 0:
+        return Err(Error("division by zero", kind="math"))
+    return a / b
+
+def average(xs: list[float]) -> float?:
+    if not xs:
+        return None
+    return sum(xs) / len(xs)
+
+def label(n: int?) -> str:
+    if n is None:
+        return "none"
+    return f"#{n + 1}"
+
+def bump_all(mut accounts: list[Account], bonus: float):
+    for a in mut accounts:
+        a.deposit(bonus)
+
+def counter(start: int) -> fn(int) -> int:
+    def add(n: int) -> int:
+        return start + n
+    return add
+
+def slow_double(n: int) -> int uses time:
+    time.sleep(0.01)
+    return n * 2
+
+def main() uses time:
+    # variables, shadowing with a new type, numbers
+    data = "41"
+    data = int(data).unwrap_or(0) + 1
+    print(data, 7 / 2, 7 // 2, -7 % 3, 2 ** 10, 1_000_000)
+
+    # strings
+    name = "Iris"
+    print(f"{name!r} has {len(name)} letters; {3.14159:.2f}; {42:>5}|", name[::-1], name.upper(), "ri" in name)
+    print([ch for ch in name if ch.isupper()], ", ".join(["a", "b"]), "a,b".split(","))
+
+    # collections and comprehensions
+    squares = [n * n for n in range(5) if n % 2 == 0]
+    ages = {"ada": 36, "bob": 25}
+    ages["cy"] = 41
+    print(squares, sorted(ages.items(), key=lambda kv: kv[1])[0], {n % 3 for n in range(7)}, (1, "a")[1])
+    print(ages.get("zed"), ages.get("zed", 0), ages.get("zed") or -1, "ada" in ages)
+
+    # classes are values
+    a = Account("ada")
+    b = a
+    b.deposit(50.0)
+    print(a.summary(), "|", b.summary(), b.history)
+    team = [a, b]
+    bump_all(team, 1.5)
+    print([x.balance for x in team], a.balance)
+
+    # enums and match
+    print(describe(Color.Red), describe(Color.Blue), Color.Green, Color.Green == Color.Green)
+    tree = Tree.Node(Tree.Leaf(1), Tree.Node(Tree.Leaf(2), Tree.Leaf(3)))
+    print(tree.total())
+    print(shapes.area(shapes.Shape.Square(2.0)))
+
+    # generic classes and enums
+    s = Stack([1, 2])
+    names: Stack[str] = Stack()
+    names.push("ada")
+    floats = Stack[float]()
+    floats.push(1)
+    m: Maybe[int] = Nothing
+    print(s.pop(), s, names.map(len), floats, m, Just("x"), json.parse('{"items": [3]}', Stack[int]))
+
+    # interfaces
+    plane: list[Shape] = [Circle(1.0), Rect(2.0, 3.0)]
+    print(f"{total(plane):.2f} {total([Circle(1.0), Circle(2.0)]):.2f}", [p.name() for p in plane], plane[1])
+
+    # errors are values
+    match safe_ratio(1, 0):
+        case Ok(v):
+            print("ratio", v)
+        case Err(e):
+            print("failed:", e.msg, e.kind)
+    print(safe_ratio(1, 4).unwrap_or(0.0), safe_ratio(3, 0).is_err(), int("12").unwrap() + 1)
+
+    # optionals
+    print(average([1.0, 2.0]), average([]), label(4), label(None))
+    avg = average([])
+    print(avg if avg is not None else -1.0)
+
+    # functions as values, closures, generics
+    add10 = counter(10)
+    print(add10(5), first([1, 2], 0), first([], "empty"), list(map(lambda x: x * 2, [1, 2])))
+
+    # json
+    j = json.loads('{"user": {"name": "ada", "tags": ["x", "y"]}}').unwrap()
+    print(j["user"]["name"], j["user"]["tags"][1], j.get("missing"), json.dumps({"n": 1, "ok": True, "xs": [1, 2]}))
+
+    # concurrency
+    tasks = [spawn slow_double(n) for n in range(LIMIT)]
+    print(await tasks)
+
+if __name__ == "__main__":
+    main()
+
+test "accounts are independent values":
+    a = Account("x")
+    b = a
+    b.deposit(1.0)
+    assert a.balance == 0.0 and b.balance == 1.0

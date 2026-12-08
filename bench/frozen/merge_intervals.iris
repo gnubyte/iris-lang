@@ -1,0 +1,11 @@
+# iris:frozen goal=merge_intervals spec=0d9248b53d697876 model=file-handoff attempts=1 solved=2026-11-22T04:53:38Z
+# Written by a model, verified by the 4 check(s) of the goal. Regenerate with `iris solve --resolve`.
+def merge_intervals(xs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    out: list[tuple[int, int]] = []
+    for iv in sorted(xs):
+        if len(out) > 0 and iv[0] <= out[-1][1]:
+            last = out.pop()
+            out.append((last[0], max(last[1], iv[1])))
+        else:
+            out.append((iv[0], iv[1]))
+    return out

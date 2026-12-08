@@ -1,0 +1,81 @@
+def parse_amount(s: str) -> int:
+    if s == "":
+        return 0
+    total = 0
+    for ch in s:
+        if ch not in "0123456789":
+            return 0
+        total = total * 10 + int(ch).unwrap_or(0)
+    return total
+
+def run_ledger(lines: list[str]) -> Summary:
+    balances: dict[str, int] = {}
+    frozen: dict[str, bool] = {}
+    rejected: list[int] = []
+    fees = 0
+    n = 0
+    for raw in lines:
+        n += 1
+        words = [w for w in raw.split(" ") if w != ""]
+        if len(words) == 0:
+            continue
+        good = True
+        cmd = words[0]
+        if cmd == "open" and len(words) == 3:
+            amt = parse_amount(words[2])
+            if amt == 0 or words[1] in balances:
+                good = False
+            else:
+                balances[words[1]] = amt
+        elif cmd == "deposit" and len(words) == 3:
+            amt = parse_amount(words[2])
+            if amt == 0 or words[1] not in balances:
+                good = False
+            else:
+                balances[words[1]] = balances[words[1]] + amt
+        elif cmd == "withdraw" and len(words) == 3:
+            amt = parse_amount(words[2])
+            name = words[1]
+            if amt == 0 or name not in balances or name in frozen or balances[name] < amt:
+                good = False
+            else:
+                balances[name] = balances[name] - amt
+        elif cmd == "transfer" and len(words) == 4:
+            src = words[1]
+            dst = words[2]
+            amt = parse_amount(words[3])
+            if amt == 0 or src == dst or src not in balances or dst not in balances or src in frozen:
+                good = False
+            else:
+                fee = 0
+                if amt >= 1000:
+                    fee = amt // 100
+                if balances[src] < amt + fee:
+                    good = False
+                else:
+                    balances[src] = balances[src] - amt - fee
+                    balances[dst] = balances[dst] + amt
+                    fees += fee
+        elif cmd == "freeze" and len(words) == 2:
+            name = words[1]
+            if name not in balances or name in frozen:
+                good = False
+            else:
+                frozen[name] = True
+        elif cmd == "unfreeze" and len(words) == 2:
+            name = words[1]
+            if name not in frozen:
+                good = False
+            else:
+                frozen.pop(name)
+        elif cmd == "close" and len(words) == 2:
+            name = words[1]
+            if name not in balances or balances[name] != 0 or name in frozen:
+                good = False
+            else:
+                balances.pop(name)
+        else:
+            good = False
+        if not good:
+            rejected.append(n)
+    return Summary(balances, rejected, fees)

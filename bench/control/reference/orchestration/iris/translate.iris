@@ -1,0 +1,22 @@
+class Translation:
+    translation: str
+
+goal translate(sentence: str) -> Translation:
+    """Translate the sentence into German. Keep the words Iris, goal and check exactly as they are."""
+    attempts = 3
+    check len(result.translation) > 0
+    check all(term in result.translation for term in ["Iris", "goal", "check"])
+    check len(result.translation) <= 2 * len(sentence)
+
+def main() uses env, fs, llm:
+    match fs.read(env.args()[0]):
+        case Err(e):
+            print("unmet: cannot read the input:", e.msg)
+            exit(1)
+        case Ok(sentence):
+            match translate(sentence):
+                case Ok(t):
+                    print(json.dumps(t))
+                case Err(e):
+                    print("unmet:", e.msg)
+                    exit(1)

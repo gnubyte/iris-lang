@@ -1,0 +1,19 @@
+42 3.5 3 2 1024 1000000
+'Iris' has 4 letters; 3.14;    42| sirI IRIS True
+['I'] a, b ['a', 'b']
+[0, 4, 16] ('bob', 25) {0, 1, 2} a
+None 0 -1 True
+ada: 0.00 | ada: 50.00 [50.0]
+[1.5, 51.5] 0.0
+warm cool Color.Green True
+6
+4.0
+2 Stack(items=[1]) Stack(items=[3]) Stack(items=[1.0]) Maybe.Nothing Maybe.Just(value='x') Ok(Stack(items=[3]))
+9.14 15.71 ['circle', 'rect'] Rect(w=2.0, h=3.0)
+failed: division by zero math
+0.25 True 13
+1.5 None #5 none
+-1.0
+15 1 empty [2, 4]
+ada y None {"n":1,"ok":true,"xs":[1,2]}
+[0, 2, 4]

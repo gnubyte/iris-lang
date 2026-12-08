@@ -1,0 +1,27 @@
+def format_table(rows: list[list[str]]) -> str:
+    if len(rows) == 0:
+        return ""
+    ncols = 0
+    for row in rows:
+        if len(row) > ncols:
+            ncols = len(row)
+    widths: list[int] = []
+    for c in range(ncols):
+        widths.append(0)
+    for row in rows:
+        for c in range(len(row)):
+            if len(row[c]) > widths[c]:
+                widths[c] = len(row[c])
+    lines: list[str] = []
+    for row in rows:
+        parts: list[str] = []
+        for c in range(ncols):
+            cell = ""
+            if c < len(row):
+                cell = row[c]
+            padded = cell
+            while len(padded) < widths[c]:
+                padded = padded + " "
+            parts.append(padded)
+        lines.append(" | ".join(parts).rstrip())
+    return "\n".join(lines)

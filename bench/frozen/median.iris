@@ -1,0 +1,11 @@
+# iris:frozen goal=median spec=04ce6a818154bfff model=file-handoff attempts=1 solved=2026-11-22T04:53:04Z
+# Written by a model, verified by the 4 check(s) of the goal. Regenerate with `iris solve --resolve`.
+def median(xs: list[float]) -> float?:
+    if len(xs) == 0:
+        return None
+    ys = sorted(xs)
+    n = len(ys)
+    mid = n // 2
+    if n % 2 == 1:
+        return ys[mid]
+    return (ys[mid - 1] + ys[mid]) / 2.0

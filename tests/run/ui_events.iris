@@ -1,0 +1,56 @@
+# String events, the untyped way to write an app: elements carry a name, and `update` receives
+# an `Event(name, value, arg)`. They keep working unchanged next to typed messages
+# (tests/run/ui_messages.iris). This file has a `main`, so `iris run` executes it.
+
+class Model:
+    count: int = 0
+    step: int = 1
+    label: str = ""
+    log: list[str] = []
+
+def init() -> Model:
+    return Model()
+
+def update(mut model: Model, event: Event):
+    model.log.append(event.name)
+    if event.name == "add":
+        model.count += model.step * int(event.arg).unwrap_or(1)
+    elif event.name == "step":
+        model.step = int(event.value).unwrap_or(1)
+    elif event.name == "label":
+        model.label = event.value
+    elif event.name == "reset":
+        model = Model()
+
+def view(model: Model) -> Node:
+    return ui.column([
+        ui.heading(f"{model.label or 'Count'}: {model.count}"),
+        ui.row([ui.button("+", "add"), ui.button("+10", "add", arg="10"), ui.button("Reset", "reset")]),
+        ui.input(model.label, "label", placeholder="Label", on_enter="add"),
+        ui.select(["1", "2", "5"], str(model.step), "step"),
+        ui.checkbox("Big steps", model.step > 1, "step", arg="5"),
+    ])
+
+def main():
+    m = init()
+    for e in [Event("add"), Event("step", "5"), Event("add", arg="10"), Event("label", "Total")]:
+        update(m, e)
+    print(m)
+    print(ui.render(ui.button("+10", "add", arg="10")))
+    print(ui.render(ui.input("abc", "label", placeholder="p", on_enter="add")))
+    print(ui.render(ui.checkbox("Big steps", True, "step", arg="5")))
+    print(ui.render(ui.select(["1", "2"], "2", "step")))
+    print(ui.render(ui.attr(ui.input("x", "label"), "data-enter", "add")))
+    html = ui.render(view(m))
+    print(html.count("data-on="), html.count("data-msg="), "Total: 51" in html)
+    update(m, Event("reset"))
+    print(m.count, m.log)
+
+if __name__ == "__main__":
+    main()
+
+test "events drive the model":
+    m = init()
+    update(m, Event("step", "2"))
+    update(m, Event("add"))
+    assert m.count == 2 and m.log == ["step", "add"]

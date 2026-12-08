@@ -1,0 +1,121 @@
+# Errors are values; optionals must be tested; matches are exhaustive.
+enum Token:
+    Num(value: float)
+    Op(symbol: str)
+    LParen
+    RParen
+
+class Config:
+    host: str
+    port: int = 8080
+    tags: list[str] = []
+    timeout: float? = None
+
+def tokenize(src: str) -> Result[list[Token]]:
+    out: list[Token] = []
+    i = 0
+    while i < len(src):
+        c = src[i]
+        if c == " ":
+            i += 1
+        elif c in "+-*/":
+            out.append(Token.Op(c))
+            i += 1
+        elif c == "(":
+            out.append(Token.LParen)
+            i += 1
+        elif c == ")":
+            out.append(Token.RParen)
+            i += 1
+        elif c.isdigit() or c == ".":
+            j = i
+            while j < len(src) and (src[j].isdigit() or src[j] == "."):
+                j += 1
+            out.append(Token.Num(float(src[i:j])?))
+            i = j
+        else:
+            return Err(Error(f"unexpected character {c!r} at {i}", kind="syntax"))
+    return out
+
+def describe(t: Token) -> str:
+    match t:
+        case Num(v) if v == 0.0:
+            return "zero"
+        case Num(v):
+            return f"num {v}"
+        case Op("+") | Op("-"):
+            return "additive"
+        case Op(s):
+            return f"op {s}"
+        case LParen | RParen:
+            return "paren"
+
+def lookup(d: dict[str, int], key: str) -> int?:
+    return d.get(key)
+
+def port_of(text: str) -> Result[int]:
+    cfg = json.parse(text, Config)?
+    if cfg.port < 1:
+        return Err("port must be positive")
+    return cfg.port
+
+def safe_div(a: int, b: int) -> Result[float]:
+    if b == 0:
+        return Err(Error("division by zero", kind="math"))
+    return a / b
+
+def chain(text: str) -> Result[str]:
+    n = int(text)?
+    half = safe_div(n, 2)?
+    return f"{half:.1f}"
+
+match tokenize("3.5 * (2 + 0)"):
+    case Ok(tokens):
+        print([describe(t) for t in tokens])
+    case Err(e):
+        print("error", e.msg)
+
+bad = tokenize("1 + x")
+print(bad.is_err(), bad.err().unwrap().kind, bad.unwrap_or([]))
+print(tokenize("1.2.3").err())
+
+ages = {"ada": 36, "bob": 0}
+for name in ["ada", "bob", "cy"]:
+    age = lookup(ages, name)
+    if age is None:
+        print(name, "unknown")
+    else:
+        print(name, age + 1)
+print(lookup(ages, "bob") or 99, lookup(ages, "cy") or 99, lookup(ages, "cy").unwrap_or(-1))
+
+print(port_of('{"host": "h"}'), port_of('{"host": "h", "port": 22, "tags": ["a"]}'))
+print(port_of('{"host": "h", "port": "22"}').err().unwrap().msg)
+print(port_of('{"port": 1}').err().unwrap().msg)
+print(port_of('{"host": "h", "port": 0}'), port_of("{oops"))
+print(chain("9"), chain("x"), safe_div(1, 0))
+
+cfg = Config("localhost")
+print(cfg, json.dumps(cfg))
+timeout = cfg.timeout
+print(timeout if timeout is not None else 30.0)
+
+maybe: str? = None
+for attempt in range(3):
+    if attempt == 2:
+        maybe = "found"
+print(maybe, maybe.unwrap_or("nothing"))
+
+def classify(n: int) -> str:
+    match n:
+        case 0:
+            return "zero"
+        case 1 | 2 | 3:
+            return "small"
+        case _:
+            return "big" if n > 0 else "negative"
+
+print([classify(n) for n in [0, 2, 50, -4]])
+
+results = [int(s) for s in ["1", "two", "3"]]
+good = [r.unwrap() for r in results if r.is_ok()]
+print(good, len(results) - len(good), "failed")

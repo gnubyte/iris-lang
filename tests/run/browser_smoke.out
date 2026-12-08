@@ -1,0 +1,11 @@
+T
+clicked ada@example.com
+{'email': 'ada@example.com'}
+URL: data:text/html,<title>T</title><h1>Hello</h1><form><label>Email <input name=email></label><button type=button id=b onclick="document.title='clicked'">Go</button></form>
+TITLE: clicked
+HEADINGS: Hello
+VISIBLE TEXT: Hello Email Go
+ELEMENTS:
+@e1 input[text] label="Email" name="email" value="ada@example.com"
+@e2 button text="Go"
+

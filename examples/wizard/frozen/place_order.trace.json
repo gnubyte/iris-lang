@@ -1,0 +1,219 @@
+{
+  "goal": "place_order",
+  "spec": "149b2ddcef2202cd",
+  "model": "claude-opus-5-5",
+  "provider": "file:llm1",
+  "solved_at": "2026-11-22T04:41:57Z",
+  "healed": false,
+  "recorded_with_inputs": {
+    "order": {
+      "full_name": "Ada Lovelace",
+      "email": "ada@example.com",
+      "phone": "415-555-0100",
+      "address": "12 Analytical Way",
+      "city": "San Francisco",
+      "state": "CA",
+      "zip": "94105",
+      "speed": "express",
+      "plan": "pro",
+      "quantity": 3,
+      "gift_wrap": true,
+      "newsletter": false,
+      "notes": "Leave with the concierge."
+    }
+  },
+  "steps": [
+    {
+      "tool": "fill",
+      "target": "[name=\"full_name\"]",
+      "alts": [
+        "#full_name",
+        "label=Full name",
+        "#full_name"
+      ],
+      "text": {
+        "$input": "order.full_name"
+      }
+    },
+    {
+      "tool": "fill",
+      "target": "[name=\"email\"]",
+      "alts": [
+        "#email",
+        "label=Email",
+        "#email"
+      ],
+      "text": {
+        "$input": "order.email"
+      }
+    },
+    {
+      "tool": "fill",
+      "target": "[name=\"phone\"]",
+      "alts": [
+        "#phone",
+        "label=Phone",
+        "#phone"
+      ],
+      "text": {
+        "$input": "order.phone"
+      }
+    },
+    {
+      "tool": "click",
+      "target": "text=Continue",
+      "alts": [
+        "body > form > button"
+      ]
+    },
+    {
+      "tool": "fill",
+      "target": "[name=\"address\"]",
+      "alts": [
+        "#address",
+        "label=Street address",
+        "#address"
+      ],
+      "text": {
+        "$input": "order.address"
+      }
+    },
+    {
+      "tool": "fill",
+      "target": "[name=\"city\"]",
+      "alts": [
+        "#city",
+        "label=City",
+        "#city"
+      ],
+      "text": {
+        "$input": "order.city"
+      }
+    },
+    {
+      "tool": "select",
+      "target": "[name=\"state\"]",
+      "alts": [
+        "#state",
+        "label=State",
+        "#state"
+      ],
+      "value": {
+        "$input": "order.state"
+      }
+    },
+    {
+      "tool": "fill",
+      "target": "[name=\"zip\"]",
+      "alts": [
+        "#zip",
+        "label=ZIP code",
+        "#zip"
+      ],
+      "text": {
+        "$input": "order.zip"
+      }
+    },
+    {
+      "tool": "check",
+      "target": "input[name=\"speed\"][value=\"express\"]",
+      "alts": [
+        "label=Express",
+        "body > form > fieldset > label:nth-of-type(2) > input"
+      ],
+      "on": true
+    },
+    {
+      "tool": "click",
+      "target": "text=Continue",
+      "alts": [
+        "body > form > button"
+      ]
+    },
+    {
+      "tool": "select",
+      "target": "[name=\"plan\"]",
+      "alts": [
+        "#plan",
+        "label=Plan",
+        "#plan"
+      ],
+      "value": {
+        "$input": "order.plan"
+      }
+    },
+    {
+      "tool": "fill",
+      "target": "[name=\"quantity\"]",
+      "alts": [
+        "#quantity",
+        "label=Quantity",
+        "#quantity"
+      ],
+      "text": {
+        "$input": "order.quantity"
+      }
+    },
+    {
+      "tool": "check",
+      "target": "input[name=\"gift_wrap\"][value=\"yes\"]",
+      "alts": [
+        "label=Gift wrap",
+        "body > form > label:nth-of-type(3) > input"
+      ],
+      "on": true
+    },
+    {
+      "tool": "check",
+      "target": "input[name=\"newsletter\"][value=\"yes\"]",
+      "alts": [
+        "label=Send me the newsletter",
+        "body > form > label:nth-of-type(4) > input"
+      ],
+      "on": false
+    },
+    {
+      "tool": "fill",
+      "target": "[name=\"notes\"]",
+      "alts": [
+        "#notes",
+        "label=Delivery notes",
+        "#notes"
+      ],
+      "text": {
+        "$input": "order.notes"
+      }
+    },
+    {
+      "tool": "click",
+      "target": "text=Continue",
+      "alts": [
+        "body > form > button"
+      ]
+    },
+    {
+      "tool": "check",
+      "target": "input[name=\"confirm\"][value=\"yes\"]",
+      "alts": [
+        "label=I confirm these details are correct",
+        "body > form > label > input"
+      ],
+      "on": true
+    },
+    {
+      "tool": "click",
+      "target": "text=Place order",
+      "alts": [
+        "body > form > button"
+      ]
+    }
+  ],
+  "result": {
+    "code": {
+      "$text": "#code"
+    },
+    "email": {
+      "$input": "order.email"
+    }
+  }
+}

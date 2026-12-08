@@ -1,0 +1,13 @@
+# iris:frozen goal=rle spec=639837fa46005cf7 model=file-handoff attempts=1 solved=2026-11-22T04:53:07Z
+# Written by a model, verified by the 4 check(s) of the goal. Regenerate with `iris solve --resolve`.
+def rle(s: str) -> str:
+    out = ""
+    i = 0
+    while i < len(s):
+        ch = s[i]
+        j = i
+        while j < len(s) and s[j] == ch:
+            j += 1
+        out += ch + str(j - i)
+        i = j
+    return out

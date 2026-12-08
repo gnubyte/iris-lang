@@ -1,0 +1,26 @@
+class Headline:
+    title: str
+    bullets: list[str]
+
+goal headline_for(article: str) -> Headline:
+    """Write a headline of at most 60 characters and exactly 3 summary bullets of at most 80 characters each for this article."""
+    attempts = 3
+    check len(result.title.strip()) > 0
+    check len(result.title) <= 60
+    check len(result.bullets) == 3
+    check all(len(b.strip()) > 0 and len(b) <= 80 for b in result.bullets)
+
+def main() -> None uses env, fs, io, llm:
+    args = env.args()
+    match fs.read(args[0]):
+        case Ok(article):
+            match headline_for(article):
+                case Ok(h):
+                    print(json.dumps(h))
+                    exit(0)
+                case Err(e):
+                    print("unmet " + e.msg)
+                    exit(1)
+        case Err(e):
+            print("unmet cannot read input: " + e.msg)
+            exit(1)

@@ -1,0 +1,13 @@
+# iris:frozen goal=word_freq spec=b6244281d71fc493 model=file-handoff attempts=1 solved=2026-11-22T04:52:49Z
+# Written by a model, verified by the 4 check(s) of the goal. Regenerate with `iris solve --resolve`.
+def word_freq(text: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    word = ""
+    for ch in text + " ":
+        if ch.isalpha():
+            word += ch.lower()
+        else:
+            if word != "":
+                counts[word] = counts.get(word, 0) + 1
+                word = ""
+    return counts

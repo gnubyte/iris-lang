@@ -1,0 +1,5 @@
+# expect-trap: recursion is deeper than
+def f(n: int) -> int:
+    return f(n + 1) + 1
+
+print(f(0))

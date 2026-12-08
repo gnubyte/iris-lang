@@ -1,0 +1,57 @@
+def is_amount(s: str) -> bool:
+    if s == "":
+        return False
+    for ch in s:
+        if ch not in "0123456789":
+            return False
+    return int(s).unwrap_or(0) > 0
+
+
+def run_ledger(lines: list[str]) -> Summary:
+    balances: dict[str, int] = {}
+    frozen: set[str] = set()
+    rejected: list[int] = []
+    fees = 0
+    n = 0
+    for line in lines:
+        n += 1
+        words = line.split()
+        if len(words) == 0:
+            continue
+        cmd = words[0]
+        ok = False
+        amt = 0
+        fee = 0
+        if cmd == "open" and len(words) == 3 and is_amount(words[2]) and words[1] not in balances:
+            balances[words[1]] = int(words[2]).unwrap_or(0)
+            ok = True
+        elif cmd == "deposit" and len(words) == 3 and is_amount(words[2]) and words[1] in balances:
+            amt = int(words[2]).unwrap_or(0)
+            balances[words[1]] += amt
+            ok = True
+        elif cmd == "withdraw" and len(words) == 3 and is_amount(words[2]) and words[1] in balances:
+            amt = int(words[2]).unwrap_or(0)
+            if words[1] not in frozen and balances[words[1]] >= amt:
+                balances[words[1]] -= amt
+                ok = True
+        elif cmd == "transfer" and len(words) == 4 and is_amount(words[3]) and words[1] in balances and words[2] in balances and words[1] != words[2]:
+            amt = int(words[3]).unwrap_or(0)
+            if amt >= 1000:
+                fee = amt // 100
+            if words[1] not in frozen and balances[words[1]] >= amt + fee:
+                balances[words[1]] -= amt + fee
+                balances[words[2]] += amt
+                fees += fee
+                ok = True
+        elif cmd == "freeze" and len(words) == 2 and words[1] in balances and words[1] not in frozen:
+            frozen.add(words[1])
+            ok = True
+        elif cmd == "unfreeze" and len(words) == 2 and words[1] in frozen:
+            frozen.remove(words[1])
+            ok = True
+        elif cmd == "close" and len(words) == 2 and words[1] in balances and words[1] not in frozen and balances[words[1]] == 0:
+            balances.pop(words[1])
+            ok = True
+        if not ok:
+            rejected.append(n)
+    return Summary(balances, rejected, fees)

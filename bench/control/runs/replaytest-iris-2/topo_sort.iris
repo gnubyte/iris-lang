@@ -1,0 +1,31 @@
+def topo_sort(deps: dict[str, list[str]]) -> Result[list[str]]:
+    nodes: dict[str, bool] = {}
+    for k in deps.keys():
+        nodes[k] = True
+        for d in deps[k]:
+            nodes[d] = True
+    indeg: dict[str, int] = {}
+    users: dict[str, list[str]] = {}
+    for n in nodes.keys():
+        indeg[n] = 0
+        users[n] = []
+    for k in deps.keys():
+        seen: list[str] = []
+        for d in deps[k]:
+            if d not in seen:
+                seen.append(d)
+                indeg[k] += 1
+                users[d].append(k)
+    ready = sorted([n for n in nodes.keys() if indeg[n] == 0])
+    out: list[str] = []
+    while len(ready) > 0:
+        n = ready.pop(0)
+        out.append(n)
+        for u in users[n]:
+            indeg[u] -= 1
+            if indeg[u] == 0:
+                ready.append(u)
+        ready = sorted(ready)
+    if len(out) != len(nodes):
+        return Err("dependency cycle")
+    return Ok(out)

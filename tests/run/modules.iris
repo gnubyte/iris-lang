@@ -1,0 +1,14 @@
+# Importing your own modules.
+import lib.shapes
+from lib.shapes import Box, describe, Shape
+
+LIMIT = 2
+
+def biggest(boxes: list[Box]) -> Box:
+    return max(boxes, key=lambda b: shapes.area(b.shape))
+
+def main():
+    boxes = [Box("unit", Shape.Square(1.0)), Box("round", shapes.Shape.Circle(1.0)), Box("big", Shape.Square(3.0))]
+    for b in boxes[:LIMIT]:
+        print(describe(b))
+    print(biggest(boxes).label, shapes.PI_ISH, __name__)

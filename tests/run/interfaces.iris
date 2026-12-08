@@ -1,0 +1,240 @@
+# Interfaces: a list of method signatures; any class or enum that defines those methods can be
+# used where the interface is expected. Calls are dispatched on the value's class at run time.
+from lib.plugins import Plugin, Upper, run_all
+import lib.plugins
+
+interface Shape:
+    """Anything with an area."""
+    def area(self) -> float
+    def name(self) -> str
+    def scaled(self, factor: float = 2.0) -> Shape
+
+class Circle:
+    r: float
+
+    def area(self) -> float:
+        return 3.0 * self.r ** 2
+
+    def name(self) -> str:
+        return "circle"
+
+    def scaled(self, factor: float = 2.0) -> Shape:
+        return Circle(self.r * factor)
+
+# Naming the interface is optional; it documents the intent and is checked right here.
+class Rect(Shape):
+    w: float
+    h: float
+
+    def area(self) -> float:
+        return self.w * self.h
+
+    def name(self) -> str:
+        return "rect"
+
+    def scaled(self, factor: float = 2.0) -> Rect:        # a more specific result is fine
+        return Rect(self.w * factor, self.h * factor)
+
+    def is_square(self) -> bool:
+        return self.w == self.h
+
+# Enums provide interfaces the same way.
+enum Unit:
+    Square
+    Dot
+
+    def area(self) -> float:
+        match self:
+            case Square:
+                return 1.0
+            case Dot:
+                return 0.0
+
+    def name(self) -> str:
+        return "unit"
+
+    def scaled(self, factor: float = 2.0) -> Shape:
+        return Rect(factor, factor)
+
+interface Resizable:
+    def grow(mut self, by: float)
+    def size(self) -> float
+
+class Balloon:
+    radius: float = 1.0
+
+    def grow(mut self, by: float):
+        self.radius += by
+
+    def size(self) -> float:
+        return self.radius
+
+class Budget:
+    spent: float = 0.0
+    log: list[float] = []
+
+    def grow(mut self, by: float):
+        self.spent += by
+        self.log.append(by)
+
+    def size(self) -> float:
+        return self.spent
+
+interface Source:
+    def next_value(mut self) -> int?
+
+class Countdown:
+    n: int
+
+    def next_value(mut self) -> int?:
+        if self.n <= 0:
+            return None
+        self.n -= 1
+        return self.n + 1
+
+# A generic class can provide an interface for the type arguments that fit.
+class Buffer[T]:
+    items: list[T] = []
+
+    def next_value(mut self) -> T?:
+        return self.items.pop(0) if self.items else None
+
+interface Store:
+    def save(self, key: str, text: str) -> Result[None] uses fs
+    def describe(self) -> str
+
+class Memory:
+    def save(self, key: str, text: str) -> Result[None]:
+        if key == "":
+            return Err("empty key")
+        return Ok(None)
+
+    def describe(self) -> str:
+        return "memory"
+
+class Reverse:
+    def label(self) -> str:
+        return "reverse"
+
+    def apply(self, line: str) -> str:
+        return line[::-1]
+
+class Suffix(plugins.Plugin):
+    text: str
+
+    def label(self) -> str:
+        return f"suffix {self.text}"
+
+    def apply(self, line: str) -> str:
+        return line + self.text
+
+def total(shapes: list[Shape]) -> float:
+    return sum([s.area() for s in shapes])
+
+def describe(s: Shape) -> str:
+    return f"{s.name()} {s.area():.1f}"
+
+def largest(shapes: list[Shape]) -> Shape?:
+    best: Shape? = None
+    for s in shapes:
+        if best is None or s.area() > best.area():
+            best = s
+    return best
+
+def inflate(mut r: Resizable, times: int):
+    for _ in range(times):
+        r.grow(1.0)
+
+def drain(mut src: Source) -> list[int]:
+    out: list[int] = []
+    while True:
+        v = src.next_value()
+        if v is None:
+            return out
+        out.append(v)
+
+def pick(big: bool) -> Shape:
+    return Rect(10.0, 10.0) if big else Circle(1.0)
+
+def backup(store: Store, items: dict[str, str]) -> Result[int] uses fs:
+    n = 0
+    for key, text in items.items():
+        store.save(key, text)?
+        n += 1
+    return n
+
+def main() uses fs:
+    # one list, three kinds of value; each call runs the method of the value's own class
+    shapes: list[Shape] = [Circle(1.0), Rect(2.0, 3.0), Unit.Square]
+    print(total(shapes), [describe(s) for s in shapes])
+    print(describe(Circle(2.0)), describe(Unit.Dot), describe(shapes[1].scaled()), describe(shapes[0].scaled(factor=3.0)), describe(pick(True)))
+
+    # a list of circles is a list of shapes (arguments are copies, so this is safe)
+    circles = [Circle(1.0), Circle(2.0)]
+    print(total(circles), Shape.area(circles[0]), describe(Rect(1.0, 1.0).scaled()), Rect(1.0, 1.0).scaled().is_square())
+
+    # optionals, dicts, comparisons and printing work as for any value
+    best = largest(shapes)
+    if best is not None:
+        print(best.name(), best == Rect(2.0, 3.0), best != Circle(1.0), best)
+    by_name: dict[str, Shape] = {s.name(): s for s in shapes}
+    print(sorted(by_name.keys()), by_name["unit"].area(), largest([]), json.dumps(shapes))
+
+    # values, not references: a copy is independent, whatever its class
+    a: Resizable = Balloon()
+    b = a
+    b.grow(5.0)
+    inflate(a, 2)
+    print(a, b, a.size(), b.size())
+    things: list[Resizable] = [Balloon(), Budget()]
+    for t in mut things:
+        t.grow(2.5)
+    inflate(things[1], 2)
+    print(things, [t.size() for t in things])
+
+    # `mut self` through an interface: the caller's variable changes, and keeps its class
+    countdown = Countdown(3)
+    buffer = Buffer([7, 8])
+    empty = Buffer[int]()
+    print(drain(countdown), drain(buffer), drain(empty), countdown, buffer.items)
+    src: Source = Countdown(2)
+    print(src.next_value(), src.next_value(), src.next_value(), src)
+
+    # function values
+    measure: fn(Shape) -> float = lambda s: s.area() * 2.0
+    for_circles: fn(Circle) -> float = measure
+    print(for_circles(Circle(1.0)), [measure(s) for s in shapes], sorted(shapes, key=lambda s: s.area())[0].name())
+
+    # effects: a caller of the interface sees what the interface declares
+    match backup(Memory(), {"a": "1", "b": "2"}):
+        case Ok(n):
+            print("saved", n)
+        case Err(e):
+            print("failed", e.msg)
+    print(backup(Memory(), {"": "x"}).is_err(), Memory().describe())
+
+    # an interface from another module
+    chain: list[Plugin] = [Upper(), Reverse(), Suffix("!")]
+    print(run_all(chain, "abc"), [p.label() for p in chain], plugins.run_all([Suffix("?")], "x"))
+    one: plugins.Plugin = Reverse()
+    print(one.apply("iris"))
+
+    # tasks
+    tasks = [spawn s.area() for s in shapes]
+    print(await tasks)
+
+if __name__ == "__main__":
+    main()
+
+test "dispatch follows the value":
+    s: Shape = Circle(1.0)
+    assert s.area() == 3.0
+    s = Rect(2.0, 2.0)
+    assert s.area() == 4.0 and s.name() == "rect"
+
+test "mutation through an interface stays in the variable":
+    r: Resizable = Budget()
+    inflate(r, 3)
+    copy = r
+    copy.grow(10.0)
+    assert r.size() == 3.0 and copy.size() == 13.0

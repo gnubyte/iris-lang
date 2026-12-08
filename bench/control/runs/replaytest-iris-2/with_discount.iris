@@ -1,0 +1,8 @@
+def with_discount(items: list[Item], percent: float) -> list[Item]:
+    out: list[Item] = []
+    for it in items:
+        price = it.price
+        if price > 10.0:
+            price = price * (1.0 - percent / 100.0)
+        out.append(Item(it.name, price, it.qty))
+    return out

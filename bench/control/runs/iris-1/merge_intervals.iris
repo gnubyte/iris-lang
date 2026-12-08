@@ -1,0 +1,10 @@
+def merge_intervals(xs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    ys = sorted(xs)
+    out: list[tuple[int, int]] = []
+    for iv in ys:
+        if len(out) > 0 and iv[0] <= out[len(out) - 1][1]:
+            prev = out.pop()
+            out.append((prev[0], max(prev[1], iv[1])))
+        else:
+            out.append(iv)
+    return out

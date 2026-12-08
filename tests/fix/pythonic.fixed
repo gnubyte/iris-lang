@@ -1,0 +1,28 @@
+# Written the way a Python/JS programmer (or model) would. `iris fix` repairs all of it.
+class Counter:
+    value: int
+    step: int = 1
+
+    def bump(mut self):
+        self.value += self.step
+
+def total(mut counters: list[Counter]) -> int:
+    result = 0
+    for c in mut counters:
+        c.bump()
+        result += c.value
+    return result
+
+def save(path: str, text: str) -> Result[None] uses fs:
+    fs.write(path, text)?
+    return Ok(None)
+
+def main() -> Result[None] uses fs:
+    cs = [Counter(1), Counter(10, 5)]
+    if len(cs) == 2 and True:
+        cs.append(Counter(100))
+    print("total: " + str(total(cs)))
+    count = 0
+    count += 1
+    save("out.txt", "x")?
+    return Ok(None)

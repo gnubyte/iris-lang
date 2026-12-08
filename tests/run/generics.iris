@@ -1,0 +1,221 @@
+# Generic classes and enums: fields and methods over a type parameter, inference at
+# construction, explicit annotations, patterns, JSON, value semantics.
+from lib.containers import Queue, Either, drain
+import lib.containers
+
+class Stack[T]:
+    items: list[T] = []
+
+    def push(mut self, x: T):
+        self.items.append(x)
+
+    def pop(mut self) -> T?:
+        if not self.items:
+            return None
+        return self.items.pop()
+
+    def peek(self) -> T?:
+        return self.items[-1] if self.items else None
+
+    def size(self) -> int:
+        return len(self.items)
+
+    def map[U](self, f: fn(T) -> U) -> Stack[U]:
+        return Stack([f(x) for x in self.items])
+
+    def merged(self, other: Stack[T]) -> Stack[T]:
+        return Stack(self.items + other.items)
+
+class Pair[A, B]:
+    first: A
+    second: B
+
+    def swap(self) -> Pair[B, A]:
+        return Pair(self.second, self.first)
+
+    def with_first[C](self, value: C) -> Pair[C, B]:
+        return Pair(value, self.second)
+
+class Counter[K]:
+    counts: dict[K, int] = {}
+    total: int = 0
+
+    def add(mut self, key: K, n: int = 1):
+        self.counts[key] = self.counts.get(key, 0) + n
+        self.total += n
+
+    def top(self) -> K?:
+        best: K? = None
+        best_n = -1
+        for k, n in self.counts.items():
+            if n > best_n:
+                best = k
+                best_n = n
+        return best
+
+enum Maybe[T]:
+    Nothing
+    Just(value: T)
+
+    def or_else(self, default: T) -> T:
+        match self:
+            case Nothing:
+                return default
+            case Just(v):
+                return v
+
+    def map[U](self, f: fn(T) -> U) -> Maybe[U]:
+        match self:
+            case Nothing:
+                return Nothing
+            case Just(v):
+                return Just(f(v))
+
+    def to_optional(self) -> T?:
+        match self:
+            case Maybe.Just(v):
+                return v
+            case Maybe.Nothing:
+                return None
+
+enum Tree[T]:
+    Leaf
+    Node(left: Tree[T], value: T, right: Tree[T])
+
+    def insert(self, x: T, less: fn(T, T) -> bool) -> Tree[T]:
+        match self:
+            case Leaf:
+                return Tree.Node(Tree.Leaf, x, Tree.Leaf)
+            case Node(l, v, r):
+                if less(x, v):
+                    return Tree.Node(l.insert(x, less), v, r)
+                return Tree.Node(l, v, r.insert(x, less))
+
+    def walk(self) -> list[T]:
+        match self:
+            case Leaf:
+                return []
+            case Node(l, v, r):
+                return l.walk() + [v] + r.walk()
+
+class Inventory:
+    name: str
+    bins: dict[str, Stack[int]] = {}
+    last: Maybe[str] = Maybe.Nothing
+
+def top_of[T](s: Stack[T]) -> Maybe[T]:
+    x = s.peek()
+    if x is None:
+        return Nothing
+    return Just(x)
+
+def fill[T](mut s: Stack[T], x: T, times: int):
+    for _ in range(times):
+        s.push(x)
+
+def describe(m: Maybe[int]) -> str:
+    match m:
+        case Just(n) if n < 0:
+            return "negative"
+        case Just(0):
+            return "zero"
+        case Just(n):
+            return f"positive {n}"
+        case Nothing:
+            return "nothing"
+
+def halves(p: Pair[int, int]) -> Either[str, float]:
+    if p.second == 0:
+        return Either.Left("division by zero")
+    return Either.Right(p.first / p.second)
+
+def main():
+    # construction: the type arguments are inferred from the fields...
+    s = Stack([1, 2])
+    s.push(3)
+    print(s, s.size(), s.peek(), s.pop(), s.items)
+    # ...or from the annotation when nothing else says what the class holds...
+    names: Stack[str] = Stack()
+    names.push("ada")
+    names.push("grace")
+    print(names, names.map(lambda n: len(n)), names.map(lambda n: n.upper()).peek())
+    # ...or written out, as in Python.
+    floats = Stack[float]()
+    floats.push(1)
+    print(floats, Stack[int]([4]).merged(Stack([5, 6])).items)
+
+    # values, not references
+    copy = s
+    copy.push(99)
+    fill(copy, 7, 2)
+    print(s.items, copy.items, s == Stack([1, 2]), s == copy)
+    for x in mut copy.items:
+        x *= 10
+    print(copy.items)
+
+    # two parameters, methods that change the arguments
+    p = Pair(1, "one")
+    q = p.swap()
+    print(p, q, q.first.upper(), p.first + 1, p.with_first(2.5), Pair("k", [1, 2]).second[1])
+
+    # generic enums
+    m: Maybe[int] = Maybe.Nothing
+    print(m, m.or_else(5), Maybe.Just(2) == Maybe.Just(2), m == Maybe.Just(2), Just("x").map(lambda t: t + "!"))
+    print(top_of(s), top_of(names).or_else("?"), top_of(Stack[bool]()), Maybe[str].Nothing.to_optional(), Maybe.Just(4).to_optional())
+    print(describe(Just(-2)), describe(Just(0)), describe(Just(8)), describe(Nothing))
+    print(halves(Pair(1, 4)), halves(Pair(1, 0)), halves(Pair(3, 2)).is_right())
+
+    # a recursive generic enum
+    tree: Tree[str] = Tree.Leaf
+    for word in ["pear", "apple", "fig", "plum"]:
+        tree = tree.insert(word, lambda a, b: a < b)
+    print(tree.walk())
+    numbers: Tree[int] = Tree.Leaf
+    for n in [5, 3, 8, 1]:
+        numbers = numbers.insert(n, lambda a, b: a > b)
+    print(numbers.walk())
+
+    # generics inside other types
+    counter: Counter[str] = Counter()
+    for w in "the cat and the hat and the bat".split():
+        counter.add(w)
+    print(counter.top(), counter.total, sorted(counter.counts.items())[:2])
+    inv = Inventory("shelf")
+    inv.bins["a"] = Stack([1])
+    inv.bins["a"].push(2)
+    inv.last = Just("a")
+    print(inv, [b.size() for b in inv.bins.values()])
+    stacks: list[Stack[int]] = [Stack([n]) for n in range(3)]
+    print(sum([st.size() for st in stacks]), stacks[2].peek())
+
+    # another module's generics
+    queue: Queue[Pair[str, int]] = Queue()
+    queue.put(Pair("a", 1))
+    queue.put(Pair("b", 2))
+    first = queue.take()
+    if first is not None:
+        print(first.first, queue.size(), [x.second for x in drain(queue)], queue.size())
+    e: containers.Either[int, str] = containers.Either.Right("ok")
+    print(e, e.is_right())
+
+    # typed JSON: the type arguments say what the fields must be
+    print(json.dumps(s), json.dumps(Just(1)), json.dumps(Pair(1, Maybe[str].Nothing)))
+    print(json.parse('{"items": [4, 5]}', Stack[int]))
+    print(json.parse('{"items": ["x"]}', Stack[int]))
+    print(json.parse('{"first": 1, "second": {"type": "Just", "value": "x"}}', Pair[int, Maybe[str]]))
+    print(json.parse('{"type": "Just", "value": 3}', Maybe[int]), json.parse('"Nothing"', Maybe[int]), json.parse('{"type": "Just", "value": 3}', Maybe[str]).is_err())
+
+if __name__ == "__main__":
+    main()
+
+test "a generic class keeps value semantics":
+    a = Stack([1])
+    b = a
+    b.push(2)
+    assert a.items == [1] and b.items == [1, 2]
+
+test "type arguments flow through methods":
+    s: Stack[str] = Stack()
+    s.push("x")
+    lengths = s.map(lambda t: len(t))
+    assert lengths.pop() == 1 and lengths.pop() is None

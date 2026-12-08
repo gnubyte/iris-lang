@@ -1,0 +1,103 @@
+# Desktop automation as a measured goal.
+#
+# A model is asked to file an expense claim in a native Windows app (form.ps1). It
+# answers with a plan: a typed list of steps. Iris performs the plan on the real app
+# and measures two things itself: did every step work, and does the record THE APP
+# saved equal what was asked for. A miss is reported back precisely and the model
+# tries again. The accepted plan is frozen and replays later without a model.
+#
+#   iris run examples/desktop/claim.iris                # solve (needs a model) or replay
+#   iris run examples/desktop/claim.iris --frozen       # replay only, never call a model
+#
+# Windows only: the driver (drive.ps1) uses standard window messages.
+
+enum Step:
+    Type(control: str, text: str)
+    Select(control: str, option: str)
+    Toggle(control: str)
+    Click(control: str)
+
+class StepResult:
+    ok: bool
+    error: str
+
+class Report:
+    steps: list[StepResult]
+    shown: dict[str, str]
+    messages: list[str]
+    saved: dict[str, str]?
+
+def folder() -> str uses fs:
+    if fs.exists("drive.ps1"):
+        return ""
+    return "examples/desktop/"
+
+def powershell(mode: str, stdin: str) -> Result[str] uses proc, fs:
+    r = proc.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", folder() + "drive.ps1", "-App", folder() + "form.ps1", "-Mode", mode], stdin)?
+    if r.code != 0:
+        return Err(f"the driver failed: {r.stderr.strip()}")
+    return r.stdout.strip()
+
+# What a user would see when the app opens.
+def screen() -> Result[str] uses proc, fs:
+    return powershell("snapshot", "")
+
+def as_json(step: Step) -> dict[str, str]:
+    match step:
+        case Step.Type(control, text):
+            return {"do": "type", "control": control, "text": text}
+        case Step.Select(control, option):
+            return {"do": "select", "control": control, "option": option}
+        case Step.Toggle(control):
+            return {"do": "toggle", "control": control}
+        case Step.Click(control):
+            return {"do": "click", "control": control}
+
+# Start a fresh copy of the app, perform the steps, and report what happened.
+def perform(steps: list[Step]) -> Result[Report] uses proc, fs:
+    out = powershell("run", json.dumps([as_json(s) for s in steps]))?
+    return json.parse(out, Report)
+
+# The steps that did not work, with the reason.
+def step_errors(steps: list[Step]) -> list[str] uses proc, fs:
+    match perform(steps):
+        case Ok(report):
+            return [f"step {i + 1}: {r.error}" for i, r in enumerate(report.steps) if not r.ok]
+        case Err(e):
+            return [e.msg]
+
+# The record the app itself saved, or why it saved nothing.
+def saved_record(steps: list[Step]) -> dict[str, str] uses proc, fs:
+    match perform(steps):
+        case Ok(report):
+            saved = report.saved
+            if saved is not None:
+                return saved
+            return {"nothing saved; the app says": "; ".join(report.messages)}
+        case Err(e):
+            return {"driver error": e.msg}
+
+goal file_claim(employee: str, amount: float, category: str, app: str) -> list[Step] uses proc, fs:
+    """`app` lists the controls of an expense claim window. Give the steps, in order, that
+    fill in the claim for this employee, amount and category and submit it. Follow any
+    rule the window states. Refer to controls by the exact names shown in `app`."""
+    attempts = 4
+    check len(result) <= 8
+    check len(step_errors(result)) == 0, "every step must work on the real app"
+    check saved_record(result) == {"employee": employee, "amount": f"{amount:.2f}", "category": category, "approval": "yes" if amount > 100.0 else "no"}
+
+def main() uses proc, fs, env, llm:
+    args = env.args()
+    employee = args[0] if len(args) > 0 else "Ada Lovelace"
+    amount = float(args[1]).unwrap_or(0.0) if len(args) > 1 else 249.9
+    category = args[2] if len(args) > 2 else "Software"
+    match screen():
+        case Err(e):
+            print("cannot open the app:", e.msg)
+        case Ok(app):
+            match file_claim(employee, amount, category, app):
+                case Ok(steps):
+                    print(f"plan accepted: {len(steps)} steps")
+                    print("the app saved:", saved_record(steps))
+                case Err(e):
+                    print("unmet:", e.msg)

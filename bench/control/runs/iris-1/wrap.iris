@@ -1,0 +1,31 @@
+def wrap(text: str, width: int) -> list[str]:
+    words: list[str] = []
+    cur = ""
+    for ch in text:
+        if ch.isspace():
+            if cur != "":
+                words.append(cur)
+                cur = ""
+        else:
+            cur += ch
+    if cur != "":
+        words.append(cur)
+    pieces: list[str] = []
+    for w in words:
+        i = 0
+        while i < len(w):
+            pieces.append(w[i:i + width])
+            i += width
+    lines: list[str] = []
+    line = ""
+    for p in pieces:
+        if line == "":
+            line = p
+        elif len(line) + 1 + len(p) <= width:
+            line = line + " " + p
+        else:
+            lines.append(line)
+            line = p
+    if line != "":
+        lines.append(line)
+    return lines

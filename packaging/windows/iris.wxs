@@ -1,0 +1,33 @@
+<!--
+  The Windows installer: iris.exe and its web runtime (iris_web.wasm) in C:\Program Files\Iris, which goes on
+  the system PATH. A newer version replaces an older one; uninstalling removes both files and the PATH entry.
+
+  Built by .github/workflows/release.yml with WiX 5:
+    wix build packaging/windows/iris.wxs -arch x64 -d Version=0.1.N -d StageDir=<folder with the two files> -o iris.msi
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Iris" Manufacturer="gnubyte" Version="$(var.Version)"
+           UpgradeCode="511FC300-6F41-45D0-A9C5-50E3546F4B97" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Iris is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/gnubyte/iris-lang" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/gnubyte/iris-lang#readme" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Iris">
+        <Component Id="IrisExe">
+          <File Id="IrisExeFile" Source="$(var.StageDir)\iris.exe" KeyPath="yes" />
+          <Environment Id="IrisOnPath" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="yes" Permanent="no" />
+        </Component>
+        <Component Id="IrisWebRuntime">
+          <File Id="IrisWebFile" Source="$(var.StageDir)\iris_web.wasm" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Iris" Title="Iris">
+      <ComponentRef Id="IrisExe" />
+      <ComponentRef Id="IrisWebRuntime" />
+    </Feature>
+  </Package>
+</Wix>

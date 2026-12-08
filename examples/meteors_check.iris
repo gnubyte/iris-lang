@@ -1,0 +1,41 @@
+# Measures a running copy of the Meteors game from the outside, through a real browser:
+# does the page animate at full speed, does the keyboard steer the ship, and how long
+# does one frame take on the wire?
+#
+#   iris app examples/meteors.iris --no-window --port 8765        (in one terminal; or a built meteors.exe)
+#   iris run examples/meteors_check.iris -- http://127.0.0.1:8765/
+#
+# This is ordinary browser automation: the same `Page` a goal would drive.
+
+def number(page: Page, js: str) -> Result[float] uses browser:
+    value = page.eval(js)?
+    return value.as_float() or 0.0
+
+def main() -> Result[None] uses browser, env, time:
+    args = env.args()
+    url = args[0] if len(args) > 0 else "http://127.0.0.1:8765/"
+    page = browser.open(url)?
+    page.wait_for("svg.scene")?
+    frame_js = "window.__frames || 0"
+    # Count view updates as the page applies them.
+    page.eval("window.__frames = 0; new MutationObserver(() => { window.__frames++; }).observe(document.querySelector('svg.scene'), { attributes: true, childList: true, subtree: true }); 'ok'")?
+    ship_js = "Number(document.querySelector('svg polygon').getAttribute('points').split(',')[0])"
+    x0 = number(page, ship_js)?
+    time.sleep(2.0)
+    updates = number(page, frame_js)?
+    round_trip = number(page, "(async () => { const el = document.querySelector('[data-tick-msg]'); let best = 1e9; for (let i = 0; i < 30; i++) { const s = performance.now(); await irisTransport({ msg: el.getAttribute('data-tick-msg'), value: '' }); best = Math.min(best, performance.now() - s); } return best; })()")?
+    # Hold the left arrow for half a second.
+    page.eval("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' })); 'ok'")?
+    time.sleep(0.5)
+    page.eval("document.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft' })); 'ok'")?
+    time.sleep(0.2)
+    x1 = number(page, ship_js)?
+    score = page.text("svg text")?
+    page.close()
+    print(f"view updates in 2 s: {updates:.0f}")
+    print(f"fastest frame round trip (event -> update -> view -> HTML): {round_trip:.2f} ms")
+    print(f"ship x before / after holding ArrowLeft for 0.5 s: {x0:.0f} / {x1:.0f}")
+    print(f"scoreboard: {score}")
+    assert updates >= 60, "the game is not animating"
+    assert x1 < x0 - 60, "the keyboard did not steer the ship"
+    return Ok(None)

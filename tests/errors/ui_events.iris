@@ -1,0 +1,23 @@
+# expect: E0360
+# An app with string events: an element that sends a typed message would never reach `update`.
+enum Msg:
+    Add
+    Draft(text: str)
+
+class Model:
+    count: int = 0
+
+def init() -> Model:
+    return Model()
+
+def update(mut model: Model, event: Event):
+    if event.name == "add":
+        model.count += 1
+
+def view(model: Model) -> Node:
+    return ui.column([
+        ui.button("Add", "add"),
+        ui.button("Add", Msg.Add),
+        ui.input("", Msg.Draft),
+        ui.input("", "draft", on_enter=Msg.Add),
+    ])

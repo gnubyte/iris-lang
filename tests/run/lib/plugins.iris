@@ -1,0 +1,19 @@
+# An interface declared in one module and provided by classes in another (tests/run/interfaces.iris).
+
+interface Plugin:
+    """Something that can transform a line of text."""
+    def label(self) -> str
+    def apply(self, line: str) -> str
+
+class Upper:
+    def label(self) -> str:
+        return "upper"
+
+    def apply(self, line: str) -> str:
+        return line.upper()
+
+def run_all(plugins: list[Plugin], line: str) -> str:
+    out = line
+    for p in plugins:
+        out = p.apply(out)
+    return out

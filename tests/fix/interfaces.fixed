@@ -1,0 +1,33 @@
+# Interfaces written the two ways Python writes them (Protocol, ABC), with a class that names
+# its base. `iris fix` must turn this file into valid Iris by itself.
+from abc import ABC, abstractmethod
+from typing import Protocol
+
+interface Shape:
+    def area(self) -> float: ...
+
+    def name(self) -> str:
+        ...
+
+interface Store:
+    def save(self, path: str, text: str) -> Result[None] uses fs:
+        pass
+
+class Circle(Shape):
+    r: float
+
+    def area(self) -> float:
+        return 3.0 * self.r * self.r
+
+    def name(self) -> str:
+        return "circle"
+
+class Disk:
+    def save(self, path: str, text: str) -> Result[None] uses fs:
+        return fs.write(path, text)
+
+def keep(store: Store, shape: Shape) -> Result[None] uses fs:
+    return store.save(shape.name() + ".txt", str(shape.area()))
+
+def main() uses fs:
+    print(Circle(1.0).area(), keep(Disk(), Circle(2.0)).is_ok())

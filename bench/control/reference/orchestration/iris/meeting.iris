@@ -1,0 +1,27 @@
+class Slot:
+    day: str
+    hour: int
+
+class Proposal:
+    slots: list[Slot]
+
+goal propose(note: str) -> Proposal:
+    """Propose two meeting slots (day Mon-Fri, hour 9-16, on different days) that fit the note."""
+    attempts = 3
+    check len(result.slots) == 2
+    check all(s.day in ["Mon", "Tue", "Wed", "Thu", "Fri"] for s in result.slots)
+    check all(s.hour >= 9 and s.hour <= 16 for s in result.slots)
+    check len({s.day for s in result.slots}) == len(result.slots)
+
+def main() uses env, fs, llm:
+    match fs.read(env.args()[0]):
+        case Err(e):
+            print("unmet: cannot read the input:", e.msg)
+            exit(1)
+        case Ok(note):
+            match propose(note):
+                case Ok(p):
+                    print(json.dumps(p))
+                case Err(e):
+                    print("unmet:", e.msg)
+                    exit(1)

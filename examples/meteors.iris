@@ -1,0 +1,209 @@
+# Meteors — steer the ship, dodge the rocks, catch the crystals.
+#
+#   iris app examples/meteors.iris                               play it in a desktop window
+#   iris build examples/meteors.iris --aot -o meteors.exe        the same game as machine code
+#   iris build examples/meteors.iris --target web -o meteors.html   one HTML file (also for phones)
+#   iris test examples/meteors.iris                              the game is plain values: test it headlessly
+#
+# The whole game is three pure functions. `update` advances the model one frame per
+# `Tick`; `view` draws the model as a scene. Randomness comes from a seed kept in the
+# model, so the same inputs always produce the same game — which is what makes the
+# tests at the bottom possible.
+
+WIDTH = 480
+HEIGHT = 640
+SHIP_Y = 590.0
+SHIP_HALF = 22.0
+
+enum Msg:
+    Tick
+    KeyDown(key: str)
+    KeyUp(key: str)
+    Steer(dir: int)
+    Restart
+
+class Rock:
+    x: float
+    y: float
+    speed: float
+    size: float
+    crystal: bool
+
+class Game:
+    ship: float = 240.0
+    dir: int = 0
+    rocks: list[Rock] = []
+    score: int = 0
+    lives: int = 3
+    frame: int = 0
+    seed: int = 20261121
+    best: int = 0
+
+def init() -> Game:
+    return Game()
+
+def title() -> str:
+    return "Meteors"
+
+def random(mut g: Game) -> float:
+    """The next number in [0, 1) from the game's own seed."""
+    g.seed = (g.seed * 1103515245 + 12345) % 2147483648
+    return g.seed / 2147483648
+
+def add_rock(mut g: Game):
+    x = 20.0 + random(g) * (WIDTH - 40)
+    crystal = random(g) < 0.25
+    level = 1.0 + g.frame / 1800
+    speed = (2.0 + random(g) * 2.5) * level
+    size = 10.0 if crystal else 12.0 + random(g) * 16.0
+    g.rocks.append(Rock(x, 0.0 - size, speed, size, crystal))
+
+def touches_ship(r: Rock, ship: float) -> bool:
+    reach = r.size * 0.6
+    return abs(r.x - ship) < SHIP_HALF + reach and abs(r.y - SHIP_Y) < 14.0 + reach
+
+def step(mut g: Game):
+    """One frame: move, spawn, collide, score."""
+    if g.lives == 0:
+        return
+    g.frame += 1
+    g.ship = min(WIDTH - SHIP_HALF, max(SHIP_HALF, g.ship + g.dir * 6.0))
+    if g.frame % max(8, 40 - g.frame // 300) == 0:
+        add_rock(g)
+    for r in mut g.rocks:
+        r.y += r.speed
+    kept: list[Rock] = []
+    for r in g.rocks:
+        if touches_ship(r, g.ship):
+            if r.crystal:
+                g.score += 10
+            else:
+                g.lives -= 1
+        elif r.y - r.size > HEIGHT:
+            if not r.crystal:
+                g.score += 1
+        else:
+            kept.append(r)
+    g.rocks = kept
+    if g.lives <= 0:
+        g.lives = 0
+        g.best = max(g.best, g.score)
+
+def restart(mut g: Game):
+    best = g.best
+    g = Game()
+    g.best = best
+
+def update(mut g: Game, msg: Msg):
+    match msg:
+        case Tick:
+            step(g)
+        case KeyDown(key):
+            if key == "ArrowLeft" or key == "a":
+                g.dir = -1
+            elif key == "ArrowRight" or key == "d":
+                g.dir = 1
+            elif key == " " and g.lives == 0:
+                restart(g)
+        case KeyUp(key):
+            if (key == "ArrowLeft" or key == "a") and g.dir == -1:
+                g.dir = 0
+            elif (key == "ArrowRight" or key == "d") and g.dir == 1:
+                g.dir = 0
+        case Steer(dir):
+            g.dir = dir
+        case Restart:
+            restart(g)
+
+def view(g: Game) -> Node:
+    shapes: list[Node] = []
+    for i in range(24):
+        # A drifting star field: positions follow from the frame number alone.
+        sx = (i * 97 + 31) % WIDTH
+        sy = (i * 53 + g.frame * (1 + i % 3)) % HEIGHT
+        shapes.append(ui.circle(sx, sy, 1.0 + i % 2, "#475569"))
+    for r in g.rocks:
+        shapes.append(ui.circle(r.x, r.y, r.size, "#7dd3fc" if r.crystal else "#a8a29e"))
+    shapes.append(ui.polygon([(g.ship, SHIP_Y - 20.0), (g.ship - SHIP_HALF, SHIP_Y + 14.0), (g.ship + SHIP_HALF, SHIP_Y + 14.0)], "#fbbf24"))
+    shapes.append(ui.label(14, 30, f"score {g.score}", 20.0))
+    shapes.append(ui.label(WIDTH - 14, 30, "♥ " * g.lives, 20.0, "#f87171", "end"))
+    if g.lives == 0:
+        shapes.append(ui.label(WIDTH / 2, 290, "GAME OVER", 44.0, "white", "middle"))
+        shapes.append(ui.label(WIDTH / 2, 330, f"best {g.best} — press space or Restart", 18.0, "#cbd5e1", "middle"))
+    controls = ui.row([
+        ui.hold("◀", Msg.Steer(-1), Msg.Steer(0)),
+        ui.button("Restart", Msg.Restart),
+        ui.hold("▶", Msg.Steer(1), Msg.Steer(0)),
+    ])
+    parts = [ui.scene(WIDTH, HEIGHT, shapes), controls, ui.keys(Msg.KeyDown, Msg.KeyUp)]
+    if g.lives > 0:
+        parts.append(ui.ticker(Msg.Tick))
+    return ui.column(parts)
+
+# ---- tests: the game without a window ----------------------------------------------------
+
+def play(frames: int, keys: dict[int, str]) -> Game:
+    """Run a whole game from a script: `keys` maps a frame number to a key pressed at that frame."""
+    g = init()
+    for f in range(frames):
+        if f in keys:
+            update(g, Msg.KeyUp("ArrowLeft"))
+            update(g, Msg.KeyUp("ArrowRight"))
+            update(g, Msg.KeyDown(keys[f]))
+        update(g, Msg.Tick)
+    return g
+
+test "the ship stops at the edges":
+    g = init()
+    update(g, Msg.KeyDown("ArrowLeft"))
+    for i in range(200):
+        update(g, Msg.Tick)
+    assert g.ship == SHIP_HALF
+    update(g, Msg.KeyUp("ArrowLeft"))
+    update(g, Msg.KeyDown("d"))
+    for i in range(200):
+        update(g, Msg.Tick)
+    assert g.ship == WIDTH - SHIP_HALF
+
+test "a crystal on the ship scores ten, a rock costs a life":
+    g = init()
+    g.rocks = [Rock(g.ship, SHIP_Y - 3.0, 1.0, 10.0, True)]
+    update(g, Msg.Tick)
+    assert g.score == 10 and g.lives == 3 and len(g.rocks) == 0
+    g.rocks = [Rock(g.ship, SHIP_Y - 3.0, 1.0, 20.0, False)]
+    update(g, Msg.Tick)
+    assert g.score == 10 and g.lives == 2 and len(g.rocks) == 0
+
+test "a rock that falls past the ship scores one":
+    g = init()
+    g.rocks = [Rock(20.0, HEIGHT + 30.0, 1.0, 20.0, False)]
+    update(g, Msg.Tick)
+    assert g.score == 1 and g.lives == 3
+
+test "the same inputs give the same game":
+    script = {30: "ArrowLeft", 200: "ArrowRight", 420: "ArrowLeft", 700: "d"}
+    a = play(900, script)
+    b = play(900, script)
+    assert a == b
+    assert a.frame > 0 and len(a.rocks) > 0
+
+test "a finished game stops ticking and can be restarted":
+    g = init()
+    g.lives = 1
+    g.rocks = [Rock(g.ship, SHIP_Y - 3.0, 1.0, 20.0, False)]
+    update(g, Msg.Tick)
+    assert g.lives == 0
+    frozen = g.frame
+    update(g, Msg.Tick)
+    assert g.frame == frozen
+    assert "data-tick-msg" not in ui.render(view(g))
+    update(g, Msg.KeyDown(" "))
+    assert g.lives == 3 and g.frame == 0 and "data-tick-msg" in ui.render(view(g))
+
+test "the view draws every rock and the score":
+    g = init()
+    g.rocks = [Rock(100.0, 50.0, 1.0, 12.0, False), Rock(200.0, 80.0, 1.0, 10.0, True)]
+    g.score = 42
+    html = ui.render(view(g))
+    assert html.count("<circle") == 24 + 2
+    assert "score 42" in html and "<polygon" in html

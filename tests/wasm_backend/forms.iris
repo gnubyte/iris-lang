@@ -1,0 +1,484 @@
+# Every form of the numeric core, one small function each, as the checker elaborates it:
+# implicit int -> float conversions, augmented assignment, default and keyword arguments,
+# names that change type, tuple assignment, every loop shape.
+#
+# tests/wasm_backend.rs calls each function in the interpreter and in the compiled module on a grid
+# of arguments chosen from its signature. Functions whose name starts with `loop_` get
+# small arguments (they run that many iterations); all others get the edge values.
+
+# ------------------------------------------------------------- int operators
+
+def add(a: int, b: int) -> int:
+    return a + b
+
+def sub(a: int, b: int) -> int:
+    return a - b
+
+def mul(a: int, b: int) -> int:
+    return a * b
+
+def floordiv(a: int, b: int) -> int:
+    return a // b
+
+def mod(a: int, b: int) -> int:
+    return a % b
+
+def power(a: int, b: int) -> int:
+    return a ** b
+
+def power_builtin(a: int, b: int) -> int:
+    return pow(a, b)
+
+def shl(a: int, b: int) -> int:
+    return a << b
+
+def shr(a: int, b: int) -> int:
+    return a >> b
+
+def bits(a: int, b: int) -> int:
+    return (a & b) + (a | b) - (a ^ b)
+
+def unary(a: int) -> int:
+    return -a + +a + ~a
+
+def with_constants(a: int) -> int:
+    return (a + 0) + (a - 0) + a * 1 + a // 1 + a % 1 + (a << 0) + (a >> 0) + a * 0
+
+def by_minus_one(a: int) -> int:
+    return a * -1 + a // -1 + a % -1
+
+def squares(a: int) -> int:
+    return a ** 2 + a ** 3 - a * a
+
+def two_to_the(a: int) -> int:
+    return 2 ** a + (1 << a) + (-8 >> a)
+
+def literals(a: int) -> int:
+    return a + 0xFF + 1_000 - 0b101
+
+def precedence(a: int, b: int) -> int:
+    return a + b * 2 - (a - b) // 3 % 5 + -a ** 2
+
+def abs_min_max(a: int, b: int) -> int:
+    return abs(a - b) + min(a, b) * 2 + max(a, b, 0) + min(a, 7, b)
+
+def gcd_of(a: int, b: int) -> int:
+    return math.gcd(a, b)
+
+# --------------------------------------------------------------- comparisons
+
+def less(a: int, b: int) -> bool:
+    return a < b
+
+def compare_all(a: int, b: int) -> int:
+    return int(a < b) + 2 * int(a <= b) + 4 * int(a > b) + 8 * int(a >= b) + 16 * int(a == b) + 32 * int(a != b)
+
+def chain(a: int, b: int, c: int) -> bool:
+    return a < b <= c
+
+def chain_long(a: int, b: int, c: int) -> bool:
+    return a <= b < c != a
+
+def chain_computed(a: int, b: int) -> bool:
+    return 0 <= a + b < 100 or a * 2 == b
+
+def compare_floats(x: float, y: float) -> int:
+    return int(x < y) + 2 * int(x <= y) + 4 * int(x > y) + 8 * int(x >= y) + 16 * int(x == y) + 32 * int(x != y)
+
+def compare_mixed(a: int, x: float) -> int:
+    return int(a < x) + 2 * int(x <= a) + 4 * int(a == x) + 8 * int(x != a) + 16 * int(a >= 2.5) + 32 * int(0 <= x < 10)
+
+def float_is_zero(x: float) -> bool:
+    return x == 0.0 or x != x
+
+# -------------------------------------------------------------------- floats
+
+def float_ops(x: float, y: float) -> float:
+    return (x + y) * (x - y) / 3.0 - -x
+
+def float_floor_div(x: float, y: float) -> float:
+    return x // y
+
+def float_mod(x: float, y: float) -> float:
+    return x % y
+
+def true_division(a: int, b: int) -> float:
+    return a / b
+
+def mixed(a: int, x: float) -> float:
+    return a + x - a * x + x / 4 + 1 / 4 + a // 2.0 + a % 2.5
+
+def float_functions(x: float) -> float:
+    return abs(x) + math.fabs(x) + math.sqrt(x) + min(x, 1.5) + max(x, -2, 0.5)
+
+def to_int(x: float) -> int:
+    return int(x)
+
+def rounded(x: float) -> int:
+    return round(x)
+
+def floor_ceil_trunc(x: float) -> int:
+    return math.floor(x) + math.ceil(x) - math.trunc(x)
+
+def round_int(a: int) -> int:
+    return round(a) + int(a)
+
+def to_float(a: int) -> float:
+    return float(a) + float(2) + a
+
+def classify(x: float) -> int:
+    return int(math.isnan(x)) + 2 * int(math.isinf(x)) + 4 * int(x < math.inf) + 8 * int(x == math.nan)
+
+def constants(x: float) -> float:
+    return x * math.pi + math.e - math.tau / 2
+
+def float_literals(x: float) -> float:
+    return x + 1e3 + 2.5e-3 + 0.5 + 1_000.25
+
+# --------------------------------------------------------------------- bools
+
+def logic(p: bool, q: bool) -> int:
+    return int(p and q) + 2 * int(p or q) + 4 * int(not p) + 8 * int(p == q) + 16 * int(p != q) + 32 * int(p & q) + 64 * int(p | q) + 128 * int(p ^ q)
+
+def logic_mixed(p: bool, a: int, x: float) -> bool:
+    return p and a > 0 or not p and x < 0.5
+
+def truthiness(p: bool, a: int, x: float) -> int:
+    return int(bool(p)) + 2 * int(bool(a)) + 4 * int(bool(x)) + 8 * int(p)
+
+def choose(p: bool, a: int, b: int) -> int:
+    return a if p else b
+
+def choose_float(a: int, x: float) -> float:
+    return x if a > 0 else a
+
+def nested_choice(a: int) -> int:
+    return 1 if a > 0 else (0 if a == 0 else -1)
+
+def short_circuit(a: int, b: int) -> bool:
+    return b != 0 and a // b > 1 or b == 0 and a > 0
+
+# --------------------------------------------------------------- assignments
+
+def augmented(a: int, b: int) -> int:
+    x = a
+    x += b
+    x -= 3
+    x *= 2
+    x //= 5
+    x %= 7
+    x <<= 2
+    x >>= 1
+    x &= 255
+    x |= 1024
+    x ^= b
+    return x
+
+def augmented_power(a: int) -> int:
+    x = a
+    x **= 3
+    return x
+
+def augmented_float(x: float, y: float) -> float:
+    t = x
+    t += y
+    t -= 1.5
+    t *= 2.0
+    t /= 4.0
+    t //= 0.25
+    t %= 100.0
+    return t
+
+def augmented_mixed(a: int, x: float) -> float:
+    t = x
+    t += a
+    t *= 2
+    t -= 1
+    t /= a
+    return t
+
+def redeclared(a: int) -> float:
+    # The name changes type: from here on it is a new variable.
+    x = a + 1
+    x = x / 2
+    x = x + 0.25
+    return x
+
+def annotated(a: int) -> float:
+    x: float = 3
+    y: float = a
+    positive: bool = a > 0
+    if positive:
+        x = x + y
+    return x
+
+def swap3(a: int, b: int, c: int) -> int:
+    a, b, c = c, a, b
+    return a * 100 + b * 10 + c
+
+def swap_floats(x: float, y: float) -> float:
+    x, y = y, x - y
+    return x * 1000.0 + y
+
+def swap_mixed(a: int, x: float) -> float:
+    n, t = a + 1, x * 2.0
+    t, n = t + n, n * 2
+    return t + n
+
+def pair(a: int, x: float) -> float:
+    p = (a, x)
+    return p[0] * p[1] + p[-1]
+
+# ----------------------------------------------------------------- branching
+
+def grade(score: int) -> int:
+    if score >= 90:
+        return 4
+    elif score >= 80:
+        return 3
+    elif score >= 70:
+        return 2
+    else:
+        return 0
+
+def no_else(a: int) -> int:
+    x = 0
+    if a > 0:
+        x = 1
+    if a > 10:
+        x = x + 10
+    return x
+
+def nested_if(a: int, b: int) -> int:
+    if a > 0:
+        if b > 0:
+            return 1
+        else:
+            if a > b + 5:
+                return 2
+        return 3
+    return 4
+
+def documented(a: int) -> int:
+    """Returns its argument."""
+    pass
+    return a
+
+# --------------------------------------------------------------------- calls
+
+def scale(x: float, factor: float = 2.0, offset: int = 1) -> float:
+    return x * factor + offset
+
+def call_defaults(x: float) -> float:
+    return scale(x) + scale(x, 3.0) + scale(x, offset=5) + scale(x, factor=0.5, offset=-1)
+
+def call_int_as_float(a: int) -> float:
+    return scale(a, a)
+
+def return_int_as_float(a: int) -> float:
+    return a
+
+def call_in_condition(a: int, b: int) -> int:
+    if less(a, b) and not less(b, a):
+        return add(a, b)
+    return sub(a, b)
+
+def discards(a: int) -> int:
+    _ = add(a, 1)
+    add(a, 2)
+    return a
+
+def must_be_positive(a: int):
+    assert a > 0
+
+def call_procedure(a: int) -> int:
+    must_be_positive(a)
+    return a * 2
+
+def early_exit(a: int):
+    if a < 0:
+        return
+    assert 0 <= a < 100
+
+def return_nothing(a: int):
+    return None
+
+def return_procedure(a: int):
+    return must_be_positive(a)
+
+def factorial(n: int) -> int:
+    assert n >= 0
+    if n > 25:
+        return -1
+    return 1 if n == 0 else n * factorial(n - 1)
+
+# --------------------------------------------------------------------- loops
+
+def loop_while_break(n: int) -> int:
+    i = 0
+    total = 0
+    while True:
+        if i >= n:
+            break
+        i += 1
+        if i % 3 == 0:
+            continue
+        total += i
+    return total
+
+def loop_while_condition(n: int, m: int) -> int:
+    steps = 0
+    while n > 0 and m > 0 or steps < 2:
+        n -= 1
+        m -= 2
+        steps += 1
+    return steps * 100 + n * 10 + m
+
+def loop_nested(n: int, m: int) -> int:
+    count = 0
+    for i in range(n):
+        for j in range(m):
+            if j > i:
+                break
+            if (i + j) % 2 == 0:
+                continue
+            count += i * j + 1
+    return count
+
+def loop_return(n: int) -> int:
+    for i in range(n):
+        if i * i > n:
+            return i
+    return -1
+
+def loop_range2(a: int, b: int) -> int:
+    total = 0
+    for i in range(a, b):
+        total += i
+    return total
+
+def loop_range3(a: int, b: int, c: int) -> int:
+    total = 0
+    for i in range(a, b, c):
+        total = total * 3 + i
+    return total
+
+def loop_down(n: int) -> int:
+    total = 0
+    for i in range(n, 0, -1):
+        total = total * 2 + i
+    return total
+
+def loop_big_step(n: int) -> int:
+    count = 0
+    for i in range(0, n, 1000):
+        count += 1
+    return count
+
+def loop_variable_after(n: int) -> int:
+    i = 100
+    for i in range(n):
+        pass
+    return i
+
+def loop_assigns_variable(n: int) -> int:
+    # Assigning the loop variable does not disturb the iteration.
+    total = 0
+    for i in range(n):
+        i = i * 2
+        total += i
+    return total
+
+def loop_assigns_bound(n: int) -> int:
+    # The bounds are evaluated once.
+    count = 0
+    for i in range(n):
+        n = n - 1
+        count += 1
+    return count * 100 + n
+
+def loop_floats(n: int) -> float:
+    x = 0.0
+    for i in range(n):
+        x += i * 0.5
+        x = x / (i + 1)
+    return x
+
+def loop_bools(n: int) -> bool:
+    seen = False
+    for i in range(n):
+        seen = not seen or i > 3
+    return seen
+
+def loop_calls(n: int) -> int:
+    total = 0
+    for i in range(n):
+        total += factorial(i) % 1000
+    return total
+
+def loop_inner_while(n: int) -> int:
+    total = 0
+    for i in range(n):
+        k = i
+        while k > 0:
+            if k == 3:
+                break
+            total += k
+            k -= 2
+    return total
+
+def loop_early_trap(n: int) -> int:
+    total = 0
+    for i in range(n):
+        total += 100 // (3 - i)
+    return total
+
+def loop_break(n: int) -> int:
+    # `break` leaves the loop for good: no later iteration runs.
+    total = 0
+    for i in range(n):
+        if i == 3:
+            break
+        total += 10
+    for i in range(n, 0, -1):
+        total += 1
+        if i == n - 1:
+            break
+    return total
+
+def loop_break_inner(n: int) -> int:
+    # `break` and `continue` belong to the innermost loop only.
+    total = 0
+    for i in range(n):
+        for j in range(n):
+            if j == 2:
+                break
+            if j == 0:
+                continue
+            total += 1
+        if i == 1:
+            continue
+        total += 100
+        k = 0
+        while True:
+            k += 1
+            if k > i:
+                break
+            total += 1000
+    return total
+
+def loop_step_overflow(start: int) -> int:
+    # A constant step whose counter would leave the int range: the loop ends, quietly.
+    count = 0
+    for i in range(start, 9223372036854775807, 4611686018427387904):
+        count += 1
+    for i in range(-start - 1, -9223372036854775807, -4611686018427387904):
+        count += 100
+    return count
+
+def loop_bound_order(a: int, b: int) -> int:
+    # The bounds are evaluated left to right, once: when two of them trap, the first wins.
+    total = 0
+    for i in range(10 // a, 10 % b, 1 // (a - b)):
+        total += i
+    return total

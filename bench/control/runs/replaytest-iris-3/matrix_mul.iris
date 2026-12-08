@@ -1,0 +1,19 @@
+def matrix_mul(a: list[list[int]], b: list[list[int]]) -> Result[list[list[int]]]:
+    inner = 0
+    if len(a) > 0:
+        inner = len(a[0])
+    if inner != len(b):
+        return Err("dimension mismatch")
+    cols = 0
+    if len(b) > 0:
+        cols = len(b[0])
+    out: list[list[int]] = []
+    for i in range(len(a)):
+        row: list[int] = []
+        for j in range(cols):
+            total = 0
+            for t in range(inner):
+                total += a[i][t] * b[t][j]
+            row.append(total)
+        out.append(row)
+    return out

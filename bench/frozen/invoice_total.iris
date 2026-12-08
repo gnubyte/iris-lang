@@ -1,0 +1,7 @@
+# iris:frozen goal=invoice_total spec=96e22f2e1ecc147e model=file-handoff attempts=1 solved=2026-11-22T04:53:21Z
+# Written by a model, verified by the 3 check(s) of the goal. Regenerate with `iris solve --resolve`.
+def invoice_total(items: list[Item], tax_rate: float) -> float:
+    total = 0.0
+    for it in items:
+        total += it.price * it.qty
+    return round(total * (1.0 + tax_rate), 2)

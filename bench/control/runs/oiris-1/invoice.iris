@@ -1,0 +1,28 @@
+class Billing:
+    name: str
+    email: str
+    amount: float
+
+goal billing_of(text: str, total: float) -> Billing:
+    """Extract who is billed (name and email) and the total amount of this invoice."""
+    attempts = 3
+    check len(result.name) > 0
+    check len(result.email.split("@")) == 2
+    check abs(result.amount - total) < 0.005
+
+path = env.args()[0]
+total = float(env.args()[1]).unwrap_or(0.0)
+r = fs.read(path)
+if not r.is_ok():
+    print("unmet: cannot read input file")
+    exit(1)
+text = r.unwrap_or("")
+
+res = billing_of(text, total)
+match res:
+    case Ok(b):
+        print(json.dumps(b))
+        exit(0)
+    case Err(e):
+        print("unmet: " + e.msg)
+        exit(1)

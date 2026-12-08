@@ -1,0 +1,25 @@
+# A value goal: the model answers, the runtime measures, the answer is frozen.
+class Summary:
+    title: str
+    bullets: list[str]
+    sentiment: str
+
+goal summarize(article: str) -> Summary:
+    """Summarize the article for a busy reader."""
+    attempts = 4
+    check len(result.bullets) == 3
+    check all(len(b) <= 60 for b in result.bullets), "each bullet fits on one line"
+    check result.sentiment in ["positive", "neutral", "negative"]
+    check len(result.title) > 0 and len(result.title) <= 40
+    check "Iris" in result.title
+
+article = "Iris is a new programming language built around LLMs. It measures goals in absolutes, freezes what models produce, and replays it without a model."
+
+match summarize(article):
+    case Ok(s):
+        print(s.title)
+        for b in s.bullets:
+            print(" -", b)
+        print("sentiment:", s.sentiment)
+    case Err(e):
+        print("unmet:", e.msg)

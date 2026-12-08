@@ -1,0 +1,80 @@
+# How much faster the ahead-of-time compiled kernels run than the interpreter.
+#
+#     IRIS_TEST_BROWSER=1 IRIS_WASM_SPEED=1 cargo test --release --test wasm_backend speed -- --nocapture
+#
+# tests/wasm_backend.rs builds kernels.iris with `iris build --target wasm` and passes the module here
+# as base64 text. Each kernel is timed in the interpreter (`time.monotonic`, best of 3) and in
+# the page (`performance.now`, best of 7 batches), and the two results are compared first.
+
+from kernels import fib, loop_sum, count_primes, mandelbrot_area
+
+LOADER = """
+(async () => {
+  const bytes = Uint8Array.from(atob('@MODULE@'), (c) => c.charCodeAt(0));
+  const { instance } = await WebAssembly.instantiate(bytes);
+  window.iris = instance.exports;
+  // Milliseconds per call: the best of `runs` batches of `calls` consecutive calls.
+  window.irisTime = (run, calls, runs) => {
+    let best = Infinity;
+    for (let r = 0; r < runs; r++) {
+      const t0 = performance.now();
+      for (let c = 0; c < calls; c++) run();
+      best = Math.min(best, (performance.now() - t0) / calls);
+    }
+    return String(best);
+  };
+  return 1;
+})()
+"""
+
+def wasm_value(page: Page, call: str) -> Result[str] uses browser:
+    reply = page.eval("String(iris." + call + ")")?
+    return reply.as_str() or "?"
+
+def wasm_ms(page: Page, call: str, calls: int) -> Result[float] uses browser:
+    reply = page.eval(f"irisTime(() => iris.{call}, {calls}, 7)")?
+    return float(reply.as_str() or "0")
+
+def line(name: str, expected: int, got: str, seconds: float, ms: float):
+    verdict = "same result" if str(expected) == got else f"RESULTS DIFFER ({expected} vs {got})"
+    print(f"{name:<26} interpreter {seconds * 1000.0:9.2f} ms   compiled {ms:8.3f} ms   {seconds * 1000.0 / ms:7.1f}x   {verdict}")
+
+def main() -> Result[None] uses browser, fs, env, time:
+    args = env.args()
+    if len(args) < 1:
+        return Err("usage: iris run tests/wasm_backend/speed.iris -- <module.wasm as base64 text>")
+    module = fs.read(args[0])?.strip()
+    page = browser.open("data:text/html,<title>iris aot speed</title>")?
+    _ = page.eval(LOADER.replace("@MODULE@", module))?
+
+    best = 1.0e9
+    value = 0
+    for _ in range(3):
+        t = time.monotonic()
+        value = fib(30)
+        best = min(best, time.monotonic() - t)
+    line("fib(30)", value, wasm_value(page, "fib(30n)")?, best, wasm_ms(page, "fib(30n)", 5)?)
+
+    best = 1.0e9
+    for _ in range(3):
+        t = time.monotonic()
+        value = loop_sum(5000000)
+        best = min(best, time.monotonic() - t)
+    line("loop_sum(5000000)", value, wasm_value(page, "loop_sum(5000000n)")?, best, wasm_ms(page, "loop_sum(5000000n)", 5)?)
+
+    best = 1.0e9
+    for _ in range(3):
+        t = time.monotonic()
+        value = count_primes(200000)
+        best = min(best, time.monotonic() - t)
+    line("count_primes(200000)", value, wasm_value(page, "count_primes(200000n)")?, best, wasm_ms(page, "count_primes(200000n)", 5)?)
+
+    best = 1.0e9
+    for _ in range(3):
+        t = time.monotonic()
+        value = mandelbrot_area(160, 300)
+        best = min(best, time.monotonic() - t)
+    line("mandelbrot_area(160, 300)", value, wasm_value(page, "mandelbrot_area(160n, 300n)")?, best, wasm_ms(page, "mandelbrot_area(160n, 300n)", 5)?)
+
+    page.close()
+    return Ok(None)

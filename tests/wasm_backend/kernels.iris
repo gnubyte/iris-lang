@@ -1,0 +1,284 @@
+# Numeric kernels for the ahead-of-time WebAssembly backend:
+#
+#     iris build tests/wasm_backend/kernels.iris --target wasm -o kernels.wasm
+#
+# Every function below stays inside what the backend compiles today: int, float and bool
+# values, arithmetic and comparisons, if / while / for-in-range, return, assert, and direct
+# calls. `main` prints, so it is the one function the build reports as not supported yet.
+#
+# tests/wasm_backend.rs runs each kernel in the interpreter and in the compiled module and compares
+# the results; tests/wasm_backend/browser.iris does the same in a real browser engine.
+
+# ------------------------------------------------------------------- integers
+
+def fib(n: int) -> int:
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+def fib_iter(n: int) -> int:
+    a = 0
+    b = 1
+    for _ in range(n):
+        a, b = b, a + b
+    return a
+
+def gcd(a: int, b: int) -> int:
+    while b != 0:
+        a, b = b, a % b
+    return a
+
+def gcd_builtin(a: int, b: int) -> int:
+    return math.gcd(a, b)
+
+def collatz_steps(n: int) -> int:
+    steps = 0
+    while n != 1:
+        if n % 2 == 0:
+            n = n // 2
+        else:
+            n = 3 * n + 1
+        steps += 1
+    return steps
+
+def first_long_collatz(limit: int) -> int:
+    # `while True` with `break`.
+    n = 1
+    while True:
+        if collatz_steps(n) > limit:
+            break
+        n += 1
+    return n
+
+def is_prime(n: int) -> bool:
+    if n < 2:
+        return False
+    if n % 2 == 0:
+        return n == 2
+    d = 3
+    while d * d <= n:
+        if n % d == 0:
+            return False
+        d += 2
+    return True
+
+def count_primes(limit: int) -> int:
+    count = 0
+    for n in range(limit):
+        if is_prime(n):
+            count += 1
+    return count
+
+def power_mod(base: int, exponent: int, modulus: int) -> int:
+    result = 1
+    base = base % modulus
+    while exponent > 0:
+        if (exponent & 1) == 1:
+            result = result * base % modulus
+        base = base * base % modulus
+        exponent = exponent >> 1
+    return result
+
+def power(base: int, exponent: int) -> int:
+    return base ** exponent
+
+def square(n: int) -> int:
+    return n ** 2
+
+def triangle(n: int) -> int:
+    assert n >= 0, "n must not be negative"
+    return n * (n + 1) // 2
+
+def digit_sum(n: int) -> int:
+    n = abs(n)
+    total = 0
+    while n > 0:
+        total += n % 10
+        n //= 10
+    return total
+
+def div_mod(a: int, b: int) -> int:
+    # Python semantics: the quotient rounds down and the remainder takes the divisor's sign.
+    return (a // b) * 1000 + a % b
+
+def halves(n: int) -> int:
+    # Division and remainder by constants, positive and negative.
+    return (n // 2) * 1000000 + (n % 7) * 10000 + (n // -3) * 100 + n % -5
+
+def popcount(n: int) -> int:
+    assert n >= 0
+    count = 0
+    while n != 0:
+        count += n & 1
+        n >>= 1
+    return count
+
+def bit_mix(x: int, n: int) -> int:
+    return ((x << n) ^ (x >> n)) | (~x & 255)
+
+def sum_range(start: int, stop: int, step: int) -> int:
+    total = 0
+    for i in range(start, stop, step):
+        total += i
+    return total
+
+def count_range(start: int, stop: int, step: int) -> int:
+    # A range whose counter would overflow simply ends, as in the interpreter.
+    count = 0
+    for i in range(start, stop, step):
+        count += 1
+    return count
+
+def sum_odds_below(n: int) -> int:
+    # `continue`, and a `range` with a constant step.
+    total = 0
+    for i in range(0, n, 1):
+        if i % 2 == 0:
+            continue
+        total += i
+    return total
+
+def countdown(n: int) -> int:
+    # A descending range; the loop variable keeps its last value.
+    last = -1
+    for i in range(n, 0, -2):
+        last = i
+    return last
+
+def loop_sum(n: int) -> int:
+    total = 0
+    for i in range(n):
+        total += i
+    return total
+
+def sign(x: int) -> int:
+    return 1 if x > 0 else (0 if x == 0 else -1)
+
+def clamp_int(x: int, lo: int, hi: int) -> int:
+    return max(lo, min(x, hi))
+
+def add_one(x: int) -> int:
+    return x + 1
+
+def negate(x: int) -> int:
+    return -x
+
+# ---------------------------------------------------------- mutual recursion
+
+def is_even(n: int) -> bool:
+    if n == 0:
+        return True
+    return is_odd(n - 1)
+
+def is_odd(n: int) -> bool:
+    if n == 0:
+        return False
+    return is_even(n - 1)
+
+def ackermann(m: int, n: int) -> int:
+    if m == 0:
+        return n + 1
+    if n == 0:
+        return ackermann(m - 1, 1)
+    return ackermann(m - 1, ackermann(m, n - 1))
+
+# --------------------------------------------------------------------- floats
+
+def mandelbrot(cx: float, cy: float, limit: int) -> int:
+    x = 0.0
+    y = 0.0
+    i = 0
+    while i < limit and x * x + y * y <= 4.0:
+        x, y = x * x - y * y + cx, 2.0 * x * y + cy
+        i += 1
+    return i
+
+def mandelbrot_area(size: int, limit: int) -> int:
+    # Points of a size x size grid over [-2, 1] x [-1.5, 1.5] that stay bounded.
+    inside = 0
+    for row in range(size):
+        for col in range(size):
+            cx = -2.0 + 3.0 * col / size
+            cy = -1.5 + 3.0 * row / size
+            if mandelbrot(cx, cy, limit) == limit:
+                inside += 1
+    return inside
+
+def hypot(a: float, b: float) -> float:
+    return math.sqrt(a * a + b * b)
+
+def sqrt_newton(x: float) -> float:
+    assert x >= 0.0, "square root of a negative number"
+    if x == 0.0:
+        return 0.0
+    guess = x
+    for _ in range(80):
+        better = 0.5 * (guess + x / guess)
+        if abs(better - guess) <= 1e-15 * better:
+            return better
+        guess = better
+    return guess
+
+def pi_leibniz(terms: int) -> float:
+    total = 0.0
+    sign = 1.0
+    for k in range(terms):
+        total += sign / (2 * k + 1)
+        sign = -sign
+    return 4.0 * total
+
+def poly(x: float) -> float:
+    # Horner evaluation of 2x^3 - 3x^2 + 0.5x - 7.
+    return ((2.0 * x - 3.0) * x + 0.5) * x - 7.0
+
+def average(a: int, b: int) -> float:
+    return (a + b) / 2
+
+def float_div_mod(a: float, b: float) -> float:
+    return (a // b) * 1000.0 + a % b
+
+def clamp(x: float, lo: float, hi: float) -> float:
+    return max(lo, min(x, hi))
+
+def to_cents(amount: float) -> int:
+    return round(amount * 100.0)
+
+def rounding(x: float) -> int:
+    # Tells floor, ceil, trunc and int() apart on negative numbers.
+    return 1000 * math.floor(x) + 100 * math.ceil(x) + 10 * math.trunc(x) + int(x)
+
+def same_float(a: float, b: float) -> bool:
+    # In Iris NaN equals NaN (every value is comparable); 0.0 equals -0.0.
+    return a == b
+
+def is_finite(x: float) -> bool:
+    return not (math.isnan(x) or math.isinf(x))
+
+def distance(x: float) -> float:
+    return math.fabs(x) + abs(-x)
+
+# ------------------------------------------------------------- bools and None
+
+def in_band(x: int, lo: int, hi: int) -> bool:
+    return lo <= x < hi
+
+def logic(a: bool, b: bool, x: int) -> bool:
+    return (a and not b) or (x > 3 and a != b) or (a ^ b)
+
+def truth(flag: bool, n: int, x: float) -> int:
+    return int(flag) + 10 * int(bool(n)) + 100 * int(bool(x))
+
+def spin(n: int):
+    # Returns nothing: the export has no result.
+    total = 0
+    for i in range(n):
+        total += i
+    assert total >= 0
+
+def main():
+    print("fib(20) =", fib(20))
+    print("gcd(1071, 462) =", gcd(1071, 462))
+    print("primes below 1000:", count_primes(1000))
+    print("mandelbrot_area(40, 200) =", mandelbrot_area(40, 200))
+    print("pi ~", pi_leibniz(100000))
+    print("sqrt(2) ~", sqrt_newton(2.0))

@@ -1,0 +1,15 @@
+# A code goal: the model writes the function once; the checks are its contract.
+goal slugify(title: str) -> str:
+    """Turn a title into a URL slug: lowercase ASCII letters and digits,
+    words joined by single hyphens, no leading or trailing hyphen."""
+    mode = "code"
+    attempts = 4
+    check slugify("Hello, World!") == "hello-world"
+    check slugify("  Iris   Lang  ") == "iris-lang"
+    check slugify("already-a-slug") == "already-a-slug"
+    check slugify("") == ""
+    check slugify("C++ & Rust: 2 langs") == "c-rust-2-langs"
+
+def main():
+    for t in ["Programming with LLMs", "What's New in 2026?"]:
+        print(slugify(t))

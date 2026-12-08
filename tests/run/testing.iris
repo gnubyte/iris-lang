@@ -1,0 +1,15 @@
+# `test` blocks run with `iris test`; a plain run ignores them.
+def clamp(x: int, lo: int, hi: int) -> int:
+    return max(lo, min(x, hi))
+
+test "clamp keeps values in range":
+    assert clamp(5, 0, 10) == 5
+    assert clamp(-1, 0, 10) == 0
+    assert clamp(99, 0, 10) == 10
+
+test "parsing reports errors as values":
+    n = int("12")?
+    assert n == 12
+    assert int("x").is_err()
+
+print(clamp(42, 0, 10))

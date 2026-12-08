@@ -1,0 +1,260 @@
+# Reference answers for the hard tier (used only to validate the hidden checks).
+# split_refs.py cuts this file into one file per task at the "# ---- name" markers.
+
+# ---- calc
+class Parser:
+    src: str
+    pos: int = 0
+
+    def peek(mut self) -> str:
+        while self.pos < len(self.src) and self.src[self.pos] == " ":
+            self.pos += 1
+        if self.pos < len(self.src):
+            return self.src[self.pos]
+        return ""
+
+    def atom(mut self) -> Result[float]:
+        c = self.peek()
+        if c == "-":
+            self.pos += 1
+            return -self.atom()?
+        if c == "(":
+            self.pos += 1
+            v = self.expr()?
+            if self.peek() != ")":
+                return Err("expected )")
+            self.pos += 1
+            return v
+        start = self.pos
+        while self.pos < len(self.src) and (self.src[self.pos].isdigit() or self.src[self.pos] == "."):
+            self.pos += 1
+        if start == self.pos:
+            return Err("expected a number")
+        return float(self.src[start:self.pos])
+
+    def term(mut self) -> Result[float]:
+        v = self.atom()?
+        while True:
+            op = self.peek()
+            if op != "*" and op != "/":
+                return v
+            self.pos += 1
+            r = self.atom()?
+            if op == "/":
+                if r == 0.0:
+                    return Err("division by zero")
+                v = v / r
+            else:
+                v = v * r
+
+    def expr(mut self) -> Result[float]:
+        v = self.term()?
+        while True:
+            op = self.peek()
+            if op != "+" and op != "-":
+                return v
+            self.pos += 1
+            r = self.term()?
+            if op == "+":
+                v = v + r
+            else:
+                v = v - r
+
+def calc(src: str) -> Result[float]:
+    p = Parser(src)
+    v = p.expr()?
+    if p.peek() != "":
+        return Err("unexpected text")
+    return v
+
+# ---- topo_sort
+def topo_sort(deps: dict[str, list[str]]) -> Result[list[str]]:
+    items: set[str] = set()
+    for key, ds in deps.items():
+        items.add(key)
+        for d in ds:
+            items.add(d)
+    done: list[str] = []
+    placed: set[str] = set()
+    while len(done) < len(items):
+        ready: list[str] = []
+        for i in items:
+            if i not in placed and all(d in placed for d in deps.get(i, [])):
+                ready.append(i)
+        if not ready:
+            return Err("cycle")
+        first = min(ready)
+        done.append(first)
+        placed.add(first)
+    return done
+
+# ---- apply_ops
+def apply_ops(stock: dict[str, int], ops: list[Op]) -> Result[dict[str, int]]:
+    out = stock
+    for op in ops:
+        match op:
+            case Op.Add(sku, qty):
+                out[sku] = out.get(sku, 0) + qty
+            case Op.Remove(sku, qty):
+                have = out.get(sku, 0)
+                if sku not in out or have < qty:
+                    return Err(f"not enough {sku}")
+                if have == qty:
+                    out.pop(sku)
+                else:
+                    out[sku] = have - qty
+            case Op.Rename(old, new):
+                if old not in out or new in out:
+                    return Err("cannot rename")
+                out[new] = out.get(old, 0)
+                out.pop(old)
+    return out
+
+# ---- parse_csv_line
+def parse_csv_line(line: str) -> Result[list[str]]:
+    fields: list[str] = []
+    i = 0
+    n = len(line)
+    while True:
+        if i < n and line[i] == '"':
+            i += 1
+            cur = ""
+            while True:
+                if i >= n:
+                    return Err("unterminated quote")
+                if line[i] == '"':
+                    if i + 1 < n and line[i + 1] == '"':
+                        cur += '"'
+                        i += 2
+                        continue
+                    i += 1
+                    break
+                cur += line[i]
+                i += 1
+            if i < n and line[i] != ",":
+                return Err("text after closing quote")
+            fields.append(cur)
+        else:
+            j = i
+            while j < n and line[j] != ",":
+                j += 1
+            fields.append(line[i:j])
+            i = j
+        if i >= n:
+            return fields
+        i += 1
+
+# ---- days_between
+def ordinal(s: str) -> Result[int]:
+    if len(s) != 10 or s[4] != "-" or s[7] != "-":
+        return Err("bad date")
+    for i in [0, 1, 2, 3, 5, 6, 8, 9]:
+        if s[i] not in "0123456789":
+            return Err("bad date")
+    y = int(s[0:4])?
+    m = int(s[5:7])?
+    d = int(s[8:10])?
+    leap = y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+    lengths = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    if y < 1 or m < 1 or m > 12 or d < 1 or d > lengths[m - 1]:
+        return Err("no such date")
+    y1 = y - 1
+    return y1 * 365 + y1 // 4 - y1 // 100 + y1 // 400 + sum(lengths[:m - 1]) + d
+
+def days_between(a: str, b: str) -> Result[int]:
+    return ordinal(b)? - ordinal(a)?
+
+# ---- wrap
+def wrap(text: str, width: int) -> list[str]:
+    words: list[str] = []
+    for word in text.split():
+        w = word
+        while len(w) > width:
+            words.append(w[:width])
+            w = w[width:]
+        words.append(w)
+    lines: list[str] = []
+    cur = ""
+    for w in words:
+        if cur == "":
+            cur = w
+        elif len(cur) + 1 + len(w) <= width:
+            cur += " " + w
+        else:
+            lines.append(cur)
+            cur = w
+    if cur != "":
+        lines.append(cur)
+    return lines
+
+# ---- shortest_path
+def shortest_path(grid: list[str]) -> int?:
+    start: tuple[int, int]? = None
+    end: tuple[int, int]? = None
+    for r, row in enumerate(grid):
+        for c, ch in enumerate(row):
+            if ch == "S":
+                start = (r, c)
+            elif ch == "E":
+                end = (r, c)
+    if start is None or end is None:
+        return None
+    dist = {start: 0}
+    queue = [start]
+    k = 0
+    while k < len(queue):
+        cell = queue[k]
+        k += 1
+        here = dist.get(cell, 0)
+        if cell == end:
+            return here
+        for step in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+            nr = cell[0] + step[0]
+            nc = cell[1] + step[1]
+            if 0 <= nr < len(grid) and 0 <= nc < len(grid[nr]) and grid[nr][nc] != "#" and (nr, nc) not in dist:
+                dist[(nr, nc)] = here + 1
+                queue.append((nr, nc))
+    return None
+
+# ---- format_table
+def format_table(rows: list[list[str]]) -> str:
+    ncols = 0
+    for r in rows:
+        ncols = max(ncols, len(r))
+    widths = [0 for _ in range(ncols)]
+    for r in rows:
+        for i, cell in enumerate(r):
+            widths[i] = max(widths[i], len(cell))
+    lines: list[str] = []
+    for r in rows:
+        cells: list[str] = []
+        for i in range(ncols):
+            cell = r[i] if i < len(r) else ""
+            cells.append(cell.ljust(widths[i]))
+        lines.append(" | ".join(cells).rstrip(" "))
+    return "\n".join(lines)
+
+# ---- lru_trace
+def lru_trace(capacity: int, keys: list[str]) -> list[str]:
+    cache: list[str] = []
+    evicted: list[str] = []
+    for k in keys:
+        if k in cache:
+            cache.remove(k)
+        elif len(cache) == capacity:
+            evicted.append(cache.pop(0))
+        cache.append(k)
+    return evicted
+
+# ---- region_stats
+def region_stats(sales: list[Sale]) -> dict[str, Stats]:
+    totals: dict[str, float] = {}
+    units: dict[str, int] = {}
+    for s in sales:
+        totals[s.region] = totals.get(s.region, 0.0) + s.amount
+        units[s.region] = units.get(s.region, 0) + s.units
+    out: dict[str, Stats] = {}
+    for region, total in totals.items():
+        n = units.get(region, 0)
+        out[region] = Stats(round(total, 2), n, round(total / n, 2) if n != 0 else 0.0)
+    return out

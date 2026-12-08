@@ -1,0 +1,22 @@
+class Triage:
+    label: str
+    confidence: float
+
+goal triage(message: str) -> Triage:
+    """Classify the support message as billing, bug, feature or other, with a confidence between 0 and 1."""
+    attempts = 3
+    check result.label in ["billing", "bug", "feature", "other"]
+    check result.confidence >= 0.0 and result.confidence <= 1.0
+
+def main() uses env, fs, llm:
+    match fs.read(env.args()[0]):
+        case Err(e):
+            print("unmet: cannot read the input:", e.msg)
+            exit(1)
+        case Ok(message):
+            match triage(message):
+                case Ok(t):
+                    print(json.dumps(t))
+                case Err(e):
+                    print("unmet:", e.msg)
+                    exit(1)

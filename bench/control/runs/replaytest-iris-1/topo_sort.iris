@@ -1,0 +1,22 @@
+def topo_sort(deps: dict[str, list[str]]) -> Result[list[str]]:
+    nodes: set[str] = set()
+    for k in deps:
+        nodes.add(k)
+        for d in deps[k]:
+            nodes.add(d)
+    needs: dict[str, set[str]] = {}
+    for n in nodes:
+        needs[n] = set()
+    for k in deps:
+        for d in deps[k]:
+            needs[k].add(d)
+    order: list[str] = []
+    done: set[str] = set()
+    while len(order) < len(nodes):
+        ready = sorted([n for n in nodes if n not in done and all(d in done for d in needs[n])])
+        if len(ready) == 0:
+            return Err("cycle detected")
+        pick = ready[0]
+        order.append(pick)
+        done.add(pick)
+    return Ok(order)

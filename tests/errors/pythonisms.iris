@@ -1,0 +1,46 @@
+# expect: E0116, E0201, E0204, E0205, E0301, E0302, E0316, E0322, E0401, E0402, E0501, E0701, E0707, E0708, E0709, E0710, E0720
+import os
+import math
+from typing import List, Optional
+
+class Account:
+    def __init__(self, owner: str, balance: float = 0.0):
+        self.owner = owner
+        self.balance = balance
+        self.active = True
+
+    def deposit(self, amount: float):
+        self.balance += amount
+
+def total(accounts: List[Account]) -> float:
+    result = 0.0
+    for acc in accounts:
+        acc.balance += 1.0
+        result += acc.balance
+    return result
+
+def load(path: str) -> str:
+    text = fs.read(path)
+    return text
+
+def parse(s: str) -> int:
+    try:
+        return int(s)
+    except ValueError:
+        return 0
+
+def greet(name):
+    if name === "x" && true:
+        print("hi " + 5)
+    else if name != null:
+        print("bye")
+    count = 0
+    count++
+    return count
+
+async def main():
+    xs = [1, 2, 3]
+    xs.push(4)
+    n = len(xs) / 2
+    print(xs[n])
+    await greet("a")

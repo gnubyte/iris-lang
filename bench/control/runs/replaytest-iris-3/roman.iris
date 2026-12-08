@@ -1,0 +1,10 @@
+def roman(n: int) -> str:
+    vals = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+    syms = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+    out = ""
+    x = n
+    for i in range(len(vals)):
+        while x >= vals[i]:
+            out += syms[i]
+            x -= vals[i]
+    return out

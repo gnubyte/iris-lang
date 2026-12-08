@@ -1,0 +1,20 @@
+def wrap(text: str, width: int) -> list[str]:
+    pieces: list[str] = []
+    for w in text.split():
+        i = 0
+        while i < len(w):
+            pieces.append(w[i:i + width])
+            i += width
+    lines: list[str] = []
+    cur = ""
+    for p in pieces:
+        if cur == "":
+            cur = p
+        elif len(cur) + 1 + len(p) <= width:
+            cur = cur + " " + p
+        else:
+            lines.append(cur)
+            cur = p
+    if cur != "":
+        lines.append(cur)
+    return lines

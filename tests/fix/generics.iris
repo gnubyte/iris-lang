@@ -1,0 +1,35 @@
+# Generics written the way Python wrote them before 3.12 (TypeVar + Generic).
+# `iris fix` must turn this file into valid Iris by itself.
+from typing import Generic, TypeVar
+
+T = TypeVar("T")
+K = TypeVar("K")
+V = TypeVar("V")
+
+class Box(Generic[T]):
+    value: T
+
+    def get(self) -> T:
+        return self.value
+
+    def same(self, other: Box) -> bool:
+        return self.value == other.value
+
+class Table:
+    data: dict[K, V] = {}
+
+    def put(mut self, key: K, value: V):
+        self.data[key] = value
+
+def first(xs: list[T]) -> T:
+    return xs[0]
+
+def pick(pairs: dict[K, V], key: K, default: V) -> V:
+    return pairs.get(key, default)
+
+def main():
+    b = Box(1)
+    print(b.get() + first([1, 2]), b.same(Box(1)))
+    t: Table[str, int] = Table()
+    t.put("a", 1)
+    print(t, pick(t.data, "b", 0))

@@ -1,0 +1,27 @@
+class Translation:
+    translation: str
+
+goal translate(text: str) -> Translation:
+    """Translate this English sentence into German. Keep the words Iris, goal and check untranslated, exactly as written."""
+    attempts = 3
+    check len(result.translation) > 0, "translation must not be empty"
+    check "Iris" in result.translation, "the word Iris must appear exactly as written"
+    check "goal" in result.translation, "the word goal must appear exactly as written"
+    check "check" in result.translation, "the word check must appear exactly as written"
+    check len(result.translation) <= 2 * len(text), "translation must be at most twice as long as the input"
+
+def read_input(path: str) -> str uses fs:
+    return fs.read(path).unwrap_or("")
+
+def main() uses env, fs, llm:
+    path = env.args()[0]
+    text = read_input(path).strip()
+    match translate(text):
+        case Ok(t):
+            print(json.dumps(t))
+            exit(0)
+        case Err(e):
+            print("unmet " + e.msg)
+            exit(1)
+
+main()

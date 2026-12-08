@@ -1,0 +1,268 @@
+# Every push to main: the tests on Windows, macOS and Linux (ci.yml), then the installers, then a GitHub release.
+#
+#   Windows  iris-<v>-x64.msi             C:\Program Files\Iris, put on the system PATH    (+ a .zip)
+#   macOS    iris-<v>-macos.dmg           "Install Iris.pkg": /usr/local/bin/iris, Apple Silicon and Intel   (+ a .tar.gz)
+#   Linux    iris_<v>_amd64.deb / arm64   /usr/bin/iris, a static (musl) executable   (+ .tar.gz)
+#
+# Each installer is installed on a fresh runner and `iris` is run from PATH before anything is published.
+# The version is major.minor from Cargo.toml plus the number of commits, so every release is newer than the last.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: v
+        run: |
+          base=$(sed -n 's/^version = "\([0-9]*\.[0-9]*\)\.[0-9]*"$/\1/p' Cargo.toml | head -1)
+          version="$base.$(git rev-list --count HEAD)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Iris $version"
+
+  windows:
+    needs: [test, version]
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+
+      - name: Stamp the version
+        shell: bash
+        run: perl -0pi -e 's/^version = "[^"]*"/version = "$ENV{VERSION}"/m' Cargo.toml
+
+      - name: Build
+        shell: bash
+        run: |
+          cargo build --release
+          cargo rustc --lib --release --target wasm32-unknown-unknown --crate-type cdylib -- -C link-arg=-zstack-size=16777216
+          mkdir -p stage
+          cp target/release/iris.exe stage/
+          cp target/wasm32-unknown-unknown/release/iris_rt.wasm stage/iris_web.wasm
+          stage/iris.exe --version
+
+      - name: MSI and zip
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          $env:Path += ";$env:USERPROFILE\.dotnet\tools"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $stage = (Resolve-Path stage).Path
+          wix build packaging/windows/iris.wxs -arch x64 -d "Version=$env:VERSION" -d "StageDir=$stage" -o "dist/iris-$env:VERSION-x64.msi"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path stage/* -DestinationPath "dist/iris-$env:VERSION-windows-x64.zip"
+
+      - name: Install the MSI and run iris from PATH
+        shell: pwsh
+        run: |
+          $msi = (Resolve-Path "dist/iris-$env:VERSION-x64.msi").Path
+          $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v msi.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content msi.log -Tail 60; exit $p.ExitCode }
+          $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine")
+          (Get-Command iris).Source
+          iris --version
+          Set-Content hello.iris "def main():`n    print(`"hello from the installed iris`")"
+          iris run hello.iris
+          iris build hello.iris --target web -o hello.html
+          if (-not (Test-Path hello.html)) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+
+  macos:
+    needs: [test, version]
+    runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --target aarch64-apple-darwin --target x86_64-apple-darwin --target wasm32-unknown-unknown
+          rustup default stable
+
+      - name: Stamp the version
+        run: perl -0pi -e 's/^version = "[^"]*"/version = "$ENV{VERSION}"/m' Cargo.toml
+
+      - name: Build for Apple Silicon and Intel
+        run: |
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+          cargo rustc --lib --release --target wasm32-unknown-unknown --crate-type cdylib -- -C link-arg=-zstack-size=16777216
+          mkdir -p stage
+          lipo -create -output stage/iris target/aarch64-apple-darwin/release/iris target/x86_64-apple-darwin/release/iris
+          cp target/wasm32-unknown-unknown/release/iris_rt.wasm stage/iris_web.wasm
+          lipo -info stage/iris
+          stage/iris --version
+
+      - name: Package and disk image
+        run: |
+          mkdir -p root/usr/local/lib/iris root/usr/local/bin dmg dist
+          cp stage/iris stage/iris_web.wasm root/usr/local/lib/iris/
+          ln -s ../lib/iris/iris root/usr/local/bin/iris
+          pkgbuild --root root --identifier io.github.gnubyte.iris --version "$VERSION" --install-location / "dmg/Install Iris.pkg"
+          sed "s/{VERSION}/$VERSION/" packaging/macos/README.txt > dmg/README.txt
+          for attempt in 1 2 3; do
+            hdiutil create -volname "Iris $VERSION" -srcfolder dmg -ov -format UDZO "dist/iris-$VERSION-macos.dmg" && break
+            sleep 10
+          done
+          test -s "dist/iris-$VERSION-macos.dmg"
+          tar -czf "dist/iris-$VERSION-macos-universal.tar.gz" -C stage iris iris_web.wasm
+
+      - name: Install the package and run iris from PATH
+        run: |
+          sudo installer -pkg "dmg/Install Iris.pkg" -target /
+          which iris
+          iris --version
+          printf 'def main():\n    print("hello from the installed iris")\n' > hello.iris
+          iris run hello.iris
+          iris build hello.iris --target web -o hello.html
+          test -s hello.html
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/*
+
+  linux:
+    needs: [test, version]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+            triple: x86_64-unknown-linux-musl
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            triple: aarch64-unknown-linux-musl
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --target ${{ matrix.triple }} --target wasm32-unknown-unknown
+          rustup default stable
+
+      - name: Stamp the version
+        run: perl -0pi -e 's/^version = "[^"]*"/version = "$ENV{VERSION}"/m' Cargo.toml
+
+      - name: Build a static executable
+        run: |
+          cargo build --release --target ${{ matrix.triple }}
+          cargo rustc --lib --release --target wasm32-unknown-unknown --crate-type cdylib -- -C link-arg=-zstack-size=16777216
+          mkdir -p stage
+          cp target/${{ matrix.triple }}/release/iris stage/
+          cp target/wasm32-unknown-unknown/release/iris_rt.wasm stage/iris_web.wasm
+          file stage/iris
+          stage/iris --version
+
+      - name: Debian package and tarball
+        run: |
+          pkg="iris_${VERSION}_${{ matrix.arch }}"
+          mkdir -p "$pkg/DEBIAN" "$pkg/usr/lib/iris" "$pkg/usr/bin" "$pkg/usr/share/doc/iris" dist
+          install -m 0755 stage/iris "$pkg/usr/lib/iris/iris"
+          install -m 0644 stage/iris_web.wasm "$pkg/usr/lib/iris/iris_web.wasm"
+          ln -s ../lib/iris/iris "$pkg/usr/bin/iris"
+          install -m 0644 README.md "$pkg/usr/share/doc/iris/README.md"
+          cat > "$pkg/DEBIAN/control" <<EOF
+          Package: iris
+          Version: ${VERSION}
+          Architecture: ${{ matrix.arch }}
+          Maintainer: gnubyte <gnubyte@users.noreply.github.com>
+          Section: devel
+          Priority: optional
+          Homepage: https://github.com/gnubyte/iris-lang
+          Description: Iris, a programming language centered around LLMs
+           Python-like, statically typed and memory-safe; programs ship as single
+           executables, and having a model do something is a measured language construct.
+          EOF
+          dpkg-deb --build --root-owner-group "$pkg" "dist/$pkg.deb"
+          dpkg-deb --info "dist/$pkg.deb"
+          tar -czf "dist/iris-${VERSION}-linux-${{ matrix.arch }}.tar.gz" -C stage iris iris_web.wasm
+
+      - name: Install the package and run iris from PATH
+        run: |
+          sudo apt-get install -y "./dist/iris_${VERSION}_${{ matrix.arch }}.deb"
+          which iris
+          iris --version
+          printf 'def main():\n    print("hello from the installed iris")\n' > hello.iris
+          iris run hello.iris
+          iris build hello.iris --target web -o hello.html
+          test -s hello.html
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*
+
+  release:
+    needs: [version, windows, macos, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the release
+        run: |
+          (cd dist && sha256sum * > SHA256SUMS.txt && ls -la)
+          subject="$(git log -1 --format=%s)"
+          cat > notes.md <<EOF
+          $subject
+
+          | System | Download | |
+          |---|---|---|
+          | Windows (x64) | \`iris-$VERSION-x64.msi\` | installs to \`C:\\Program Files\\Iris\` and puts it on \`PATH\` |
+          | macOS (Apple Silicon and Intel) | \`iris-$VERSION-macos.dmg\` | open it and run **Install Iris.pkg**: \`iris\` lands in \`/usr/local/bin\` |
+          | Debian, Ubuntu (x64, arm64) | \`iris_${VERSION}_amd64.deb\`, \`iris_${VERSION}_arm64.deb\` | \`sudo apt install ./iris_${VERSION}_amd64.deb\` |
+          | Anything else | \`.zip\` / \`.tar.gz\` | the executable and its web runtime: keep the two files together |
+
+          The installers aren't signed yet, so Windows SmartScreen (More info → Run anyway) and macOS Gatekeeper
+          (right-click the package → Open) ask once. Checksums are in \`SHA256SUMS.txt\`.
+          EOF
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            gh release upload "v$VERSION" dist/* --clobber
+          else
+            gh release create "v$VERSION" dist/* --title "Iris $VERSION" --notes-file notes.md --target "$GITHUB_SHA" --latest
+          fi

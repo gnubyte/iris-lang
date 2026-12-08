@@ -1,0 +1,44 @@
+def shortest_path(grid: list[str]) -> int?:
+    rows = len(grid)
+    if rows == 0:
+        return None
+    cols = len(grid[0])
+    sr = -1
+    sc = -1
+    er = -1
+    ec = -1
+    for r in range(rows):
+        for c in range(cols):
+            ch = grid[r][c]
+            if ch == "S":
+                sr = r
+                sc = c
+            elif ch == "E":
+                er = r
+                ec = c
+    if sr < 0 or er < 0:
+        return None
+    dist: list[list[int]] = []
+    for r in range(rows):
+        row: list[int] = []
+        for c in range(cols):
+            row.append(-1)
+        dist.append(row)
+    queue: list[tuple[int, int]] = [(sr, sc)]
+    dist[sr][sc] = 0
+    head = 0
+    while head < len(queue):
+        cur = queue[head]
+        head += 1
+        r = cur[0]
+        c = cur[1]
+        if r == er and c == ec:
+            return dist[r][c]
+        for step in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+            nr = r + step[0]
+            nc = c + step[1]
+            if nr >= 0 and nr < rows and nc >= 0 and nc < cols:
+                if grid[nr][nc] != "#" and dist[nr][nc] == -1:
+                    dist[nr][nc] = dist[r][c] + 1
+                    queue.append((nr, nc))
+    return None

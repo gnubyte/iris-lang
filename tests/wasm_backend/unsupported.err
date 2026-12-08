@@ -1,0 +1,126 @@
+warning[W0901]: `takes_text` is not yet supported by the AOT backend: parameter `name` has type `str` (strings are not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:24:5
+  24 | def takes_text(name: str) -> int:
+     |     ^^^^^^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `returns_text` is not yet supported by the AOT backend: it returns `str` (strings are not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:27:5
+  27 | def returns_text(n: int) -> str:
+     |     ^^^^^^^^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `builds_list` is not yet supported by the AOT backend: builds a list (collections are not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:31:14
+  31 |     xs = [n, n + 1]
+     |              ^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `returns_pair` is not yet supported by the AOT backend: it returns `tuple[int, int]` (collections are not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:34:5
+  34 | def returns_pair(n: int) -> tuple[int, int]:
+     |     ^^^^^^^^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `makes_point` is not yet supported by the AOT backend: creates a `Point` (classes and enums are not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:37:5
+  37 | def makes_point(x: float) -> float:
+     |     ^^^^^^^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `area` is not yet supported by the AOT backend: parameter `s` has type `Shape` (classes and enums are not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:41:5
+  41 | def area(s: Shape) -> float:
+     |     ^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `picks` is not yet supported by the AOT backend: uses `match`, which is not compiled yet
+  --> tests/wasm_backend/unsupported.iris:49:5
+  49 |     match n:
+     |     ^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `maybe` is not yet supported by the AOT backend: it returns `int?` (`None`, `T?` and `Result` values are not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:55:5
+  55 | def maybe(n: int) -> int?:
+     |     ^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `parses` is not yet supported by the AOT backend: parameter `text` has type `str` (strings are not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:60:5
+  60 | def parses(text: str) -> Result[int]:
+     |     ^^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `prints` is not yet supported by the AOT backend: calls the built-in `print`, which is not compiled yet
+  --> tests/wasm_backend/unsupported.iris:65:5
+  65 |     print(n)
+     |     ^^^^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `reads_global` is not yet supported by the AOT backend: reads the module-level variable `LIMIT` (module state is not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:68:12
+  68 |     return n + LIMIT
+     |            ^^^^^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `float_power` is not yet supported by the AOT backend: raises a float to a power (`**` on floats needs a math library, which is not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:71:12
+  71 |     return x ** 0.5
+     |            ^^^^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `sine` is not yet supported by the AOT backend: calls the built-in `math.sin`, which is not compiled yet
+  --> tests/wasm_backend/unsupported.iris:74:12
+  74 |     return math.sin(x)
+     |            ^^^^^^^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `bump` is not yet supported by the AOT backend: parameter `n` is `mut` (writing back to the caller is not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:76:5
+  76 | def bump(mut n: int):
+     |     ^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `calls_bump` is not yet supported by the AOT backend: passes a `mut` argument to `bump` (writing back to the caller is not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:81:5
+  81 |     bump(k)
+     |     ^^^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `first` is not yet supported by the AOT backend: parameter `fallback` has type `T` (generic functions are not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:84:5
+  84 | def first[T](fallback: T, xs: list[T]) -> T:
+     |     ^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `spells` is not yet supported by the AOT backend: loops over a collection (only `for ... in range(...)` is compiled so far)
+  --> tests/wasm_backend/unsupported.iris:89:5
+  89 |     for letter in "abc":
+     |     ^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `explains` is not yet supported by the AOT backend: builds an `assert` message (strings are not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:94:5
+  94 |     assert n > 0, f"n was {n}"
+     |     ^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `uses_closure` is not yet supported by the AOT backend: creates a function value (function values are not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:97:5
+  97 | def uses_closure(n: int) -> int:
+     |     ^^^^^^^^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `calls_unsupported` is not yet supported by the AOT backend: calls `builds_list`, which is not compiled: builds a list (collections are not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:103:12
+ 103 |     return builds_list(n) + 1
+     |            ^^^^^^^^^^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+
+warning[W0901]: `calls_twice_removed` is not yet supported by the AOT backend: calls `calls_unsupported`, which is not compiled: calls `builds_list`, which is not compiled: builds a list (collections are not compiled yet)
+  --> tests/wasm_backend/unsupported.iris:106:12
+ 106 |     return calls_unsupported(n) * 2
+     |            ^^^^^^^^^^^^^^^^^^^^
+  help: it is left out of the module; `iris run` and the other build targets still run it
+

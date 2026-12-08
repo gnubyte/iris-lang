@@ -1,0 +1,13 @@
+def word_freq(text: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    word = ""
+    for ch in text:
+        if ch.isalpha():
+            word = word + ch.lower()
+        else:
+            if word:
+                counts[word] = counts.get(word, 0) + 1
+                word = ""
+    if word:
+        counts[word] = counts.get(word, 0) + 1
+    return counts

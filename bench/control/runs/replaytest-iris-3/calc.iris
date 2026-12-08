@@ -1,0 +1,92 @@
+def calc_prec(op: str) -> int:
+    if op == "u":
+        return 3
+    if op == "*" or op == "/":
+        return 2
+    return 1
+
+def calc_apply(op: str, a: float, b: float) -> Result[float]:
+    if op == "+":
+        return a + b
+    if op == "-":
+        return a - b
+    if op == "*":
+        return a * b
+    if b == 0.0:
+        return Err("division by zero")
+    return a / b
+
+def calc_reduce(op: str, mut vals: list[float]) -> Result[bool]:
+    if op == "u":
+        x = vals.pop()
+        vals.append(-x)
+        return True
+    b = vals.pop()
+    a = vals.pop()
+    r = calc_apply(op, a, b)?
+    vals.append(r)
+    return True
+
+def calc(src: str) -> Result[float]:
+    tokens: list[str] = []
+    num = ""
+    for ch in src:
+        if ch.isdigit() or ch == ".":
+            num += ch
+        else:
+            if num != "":
+                tokens.append(num)
+                num = ""
+            if ch == " ":
+                pass
+            elif ch == "+" or ch == "-" or ch == "*" or ch == "/" or ch == "(" or ch == ")":
+                tokens.append(ch)
+            else:
+                return Err("unknown character")
+    if num != "":
+        tokens.append(num)
+    vals: list[float] = []
+    ops: list[str] = []
+    expect = True
+    for tok in tokens:
+        if tok == "(":
+            if not expect:
+                return Err("malformed expression")
+            ops.append(tok)
+        elif tok == ")":
+            if expect:
+                return Err("malformed expression")
+            while len(ops) > 0 and ops[-1] != "(":
+                op = ops.pop()
+                calc_reduce(op, vals)?
+            if len(ops) == 0:
+                return Err("unmatched parenthesis")
+            ops.pop()
+            expect = False
+        elif tok == "-" and expect:
+            ops.append("u")
+        elif tok == "+" or tok == "-" or tok == "*" or tok == "/":
+            if expect:
+                return Err("malformed expression")
+            p = calc_prec(tok)
+            while len(ops) > 0 and ops[-1] != "(" and calc_prec(ops[-1]) >= p:
+                op = ops.pop()
+                calc_reduce(op, vals)?
+            ops.append(tok)
+            expect = True
+        else:
+            if not expect:
+                return Err("malformed expression")
+            v = float(tok)?
+            vals.append(v)
+            expect = False
+    if expect:
+        return Err("malformed expression")
+    while len(ops) > 0:
+        op = ops.pop()
+        if op == "(":
+            return Err("unmatched parenthesis")
+        calc_reduce(op, vals)?
+    if len(vals) != 1:
+        return Err("malformed expression")
+    return vals[0]

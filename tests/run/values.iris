@@ -1,0 +1,89 @@
+# Value semantics: copies are independent; mutation is explicit.
+class Particle:
+    x: float
+    v: float
+
+class World:
+    name: str
+    particles: list[Particle]
+    scores: dict[str, list[int]]
+
+def step(mut w: World, dt: float):
+    for p in mut w.particles:
+        p.x += p.v * dt
+
+def total_x(w: World) -> float:
+    return sum(p.x for p in w.particles)
+
+def record(mut scores: dict[str, list[int]], who: str, points: int):
+    if who not in scores:
+        scores[who] = []
+    scores[who].append(points)
+
+def grow(mut xs: list[int]) -> int:
+    xs.append(len(xs))
+    return len(xs)
+
+def without_first(xs: list[int]) -> list[int]:
+    ys = xs
+    ys.pop(0)
+    return ys
+
+w = World("demo", [Particle(0.0, 1.0), Particle(10.0, -2.0)], {})
+snapshot = w
+step(w, 0.5)
+step(w, 0.5)
+print(total_x(w), total_x(snapshot))
+print(w.particles[0], snapshot.particles[0])
+
+record(w.scores, "ada", 3)
+record(w.scores, "ada", 5)
+record(w.scores, "bob", 1)
+print(w.scores, snapshot.scores)
+
+a = [1, 2, 3]
+b = a
+b.append(4)
+b[0] = 99
+print(a, b)
+
+n = grow(a)
+print(n, a, without_first(a), a)
+
+grid = [[0] * 3 for _ in range(2)]
+row = grid[0]
+row[1] = 7
+grid[1][2] = 5
+print(grid, row)
+
+w.particles[1].v = 0.0
+w.name += "!"
+print(w.particles[1], w.name, snapshot.name)
+
+nested = {"k": {"inner": [1]}}
+copy = nested
+nested["k"]["inner"].append(2)
+nested["k"]["other"] = [9]
+print(nested, copy)
+
+pair = (a, "label")
+a.clear()
+print(pair, a)
+
+counter = 0
+adders = [lambda x: x + counter, lambda x: x * 2]
+counter = 100
+print([f(1) for f in adders])
+
+def make_scaler(k: int) -> fn(int) -> int:
+    return lambda x: x * k
+
+triple = make_scaler(3)
+print(triple(14), [make_scaler(i)(10) for i in range(3)])
+
+def first[T](xs: list[T], default: T) -> T:
+    if xs:
+        return xs[0]
+    return default
+
+print(first([5, 6], 0), first([], "none"), first(["a"], "none"))

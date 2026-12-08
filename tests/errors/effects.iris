@@ -1,0 +1,10 @@
+# expect: E0501, E0503
+def read_config(path: str) -> Result[str]:
+    return fs.read(path)
+
+def indirect(path: str) -> Result[str] uses fs:
+    return read_config(path)
+
+def fetch(url: str) -> Result[int] uses network:
+    r = http.get(url)?
+    return r.status

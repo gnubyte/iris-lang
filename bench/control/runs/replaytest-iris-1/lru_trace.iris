@@ -1,0 +1,12 @@
+def lru_trace(capacity: int, keys: list[str]) -> list[str]:
+    order: list[str] = []
+    evicted: list[str] = []
+    for k in keys:
+        if k in order:
+            order.remove(k)
+            order.append(k)
+        else:
+            if len(order) >= capacity:
+                evicted.append(order.pop(0))
+            order.append(k)
+    return evicted

@@ -1,0 +1,67 @@
+{
+ "headline": {
+  "met": true,
+  "retried": true,
+  "feedback": true,
+  "replay": true,
+  "no_stale": true,
+  "refuses": true,
+  "bounded": true,
+  "recovers": true,
+  "malformed": true,
+  "all": true,
+  "lines": 122
+ },
+ "invoice": {
+  "met": true,
+  "retried": true,
+  "feedback": true,
+  "replay": true,
+  "no_stale": true,
+  "refuses": true,
+  "bounded": true,
+  "recovers": true,
+  "malformed": true,
+  "all": true,
+  "lines": 128
+ },
+ "triage": {
+  "met": true,
+  "retried": true,
+  "feedback": true,
+  "replay": true,
+  "no_stale": true,
+  "refuses": true,
+  "bounded": true,
+  "recovers": true,
+  "malformed": true,
+  "all": true,
+  "lines": 117
+ },
+ "translate": {
+  "met": true,
+  "retried": true,
+  "feedback": true,
+  "replay": true,
+  "no_stale": true,
+  "refuses": true,
+  "bounded": true,
+  "recovers": true,
+  "malformed": true,
+  "all": true,
+  "lines": 117
+ },
+ "meeting": {
+  "met": true,
+  "retried": true,
+  "feedback": true,
+  "replay": true,
+  "no_stale": true,
+  "refuses": true,
+  "bounded": true,
+  "recovers": true,
+  "malformed": true,
+  "all": true,
+  "lines": 125
+ }
+}

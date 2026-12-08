@@ -1,0 +1,31 @@
+class Billing:
+    name: str
+    email: str
+    amount: float
+
+goal billing_for(text: str, total: float) -> Billing:
+    """Extract the name and email of the party billed and the amount due from this invoice. The amount must equal total."""
+    attempts = 3
+    check len(result.name.strip()) > 0
+    check len(result.email.split("@")) == 2
+    check abs(result.amount - total) < 0.005
+
+def main() -> None uses env, fs, io, llm:
+    args = env.args()
+    match fs.read(args[0]):
+        case Ok(text):
+            match float(args[1]):
+                case Ok(total):
+                    match billing_for(text, total):
+                        case Ok(b):
+                            print(json.dumps(b))
+                            exit(0)
+                        case Err(e):
+                            print("unmet " + e.msg)
+                            exit(1)
+                case Err(e):
+                    print("unmet bad total: " + e.msg)
+                    exit(1)
+        case Err(e):
+            print("unmet cannot read input: " + e.msg)
+            exit(1)

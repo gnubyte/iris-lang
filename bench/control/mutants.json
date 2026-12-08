@@ -1,0 +1,328 @@
+{
+ "rows": [
+  {
+   "id": "A1",
+   "class": "A",
+   "task": "lru_trace",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0201: undefined name `cach`"
+  },
+  {
+   "id": "A2",
+   "class": "A",
+   "task": "wrap",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0201: undefined name `wd`"
+  },
+  {
+   "id": "A3",
+   "class": "A",
+   "task": "region_stats",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0206: `Sale` has no field `unit`"
+  },
+  {
+   "id": "A4",
+   "class": "A",
+   "task": "format_table",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0201: undefined name `width`"
+  },
+  {
+   "id": "A5",
+   "class": "A",
+   "task": "topo_sort",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0201: undefined name `place`"
+  },
+  {
+   "id": "B1",
+   "class": "B",
+   "task": "lru_trace",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0318: cannot compare `int` with `str`: values of different types are never equal"
+  },
+  {
+   "id": "B2",
+   "class": "B",
+   "task": "region_stats",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0316: operator `+` is not defined for `int` and `str`"
+  },
+  {
+   "id": "B3",
+   "class": "B",
+   "task": "wrap",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0316: operator `+` is not defined for `int` and `str`"
+  },
+  {
+   "id": "B4",
+   "class": "B",
+   "task": "format_table",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0301: argument `parts`: expected `list[str]`, found `list[int]`"
+  },
+  {
+   "id": "B5",
+   "class": "B",
+   "task": "days_between",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0316: operator `-` is not defined for `int` and `str`"
+  },
+  {
+   "id": "C1",
+   "class": "C",
+   "task": "wrap",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0320: `wrap` must return `list[str]` on every path, but its body can end without a `return`"
+  },
+  {
+   "id": "C2",
+   "class": "C",
+   "task": "lru_trace",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0320: `lru_trace` must return `list[str]` on every path, but its body can end without a `return`"
+  },
+  {
+   "id": "C3",
+   "class": "C",
+   "task": "topo_sort",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0320: `topo_sort` must return `Result[list[str]]` on every path, but its body can end without a "
+  },
+  {
+   "id": "C4",
+   "class": "C",
+   "task": "region_stats",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0320: `region_stats` must return `dict[str, Stats]` on every path, but its body can end without "
+  },
+  {
+   "id": "C5",
+   "class": "C",
+   "task": "apply_ops",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0320: `apply_ops` must return `Result[dict[str, int]]` on every path, but its body can end witho"
+  },
+  {
+   "id": "D1",
+   "class": "D",
+   "task": "shortest_path",
+   "py": "hidden",
+   "iris": "static",
+   "iris_note": "E0314: this value may be `None`; cannot index it"
+  },
+  {
+   "id": "D2",
+   "class": "D",
+   "task": "apply_ops",
+   "py": "hidden",
+   "iris": "static",
+   "iris_note": "E0316: `<` is not defined between `int?` and `int`"
+  },
+  {
+   "id": "D3",
+   "class": "D",
+   "task": "topo_sort",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0314: this value may be `None`; cannot iterate over it"
+  },
+  {
+   "id": "D4",
+   "class": "D",
+   "task": "shortest_path",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0316: operator `+` is not defined for `int?` and `int`"
+  },
+  {
+   "id": "E1",
+   "class": "E",
+   "task": "lru_trace",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0205: `list[str]` has no method `push`",
+   "iris_repaired": true
+  },
+  {
+   "id": "E2",
+   "class": "E",
+   "task": "wrap",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0205: `list[str]` has no method `push`",
+   "iris_repaired": true
+  },
+  {
+   "id": "E3",
+   "class": "E",
+   "task": "format_table",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0206: `str` has no field `length`"
+  },
+  {
+   "id": "E4",
+   "class": "E",
+   "task": "parse_csv_line",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0205: `list[str]` has no method `add`",
+   "iris_repaired": true
+  },
+  {
+   "id": "E5",
+   "class": "E",
+   "task": "topo_sort",
+   "py": "examples",
+   "iris": "static",
+   "iris_note": "E0205: `list[str]` has no method `push`",
+   "iris_repaired": true
+  },
+  {
+   "id": "G1",
+   "class": "G",
+   "task": "apply_ops",
+   "py": "hidden",
+   "iris": "impossible",
+   "iris_note": "same text is correct: assignment copies"
+  },
+  {
+   "id": "G2",
+   "class": "G",
+   "task": "median",
+   "py": "hidden",
+   "iris": "static",
+   "iris_note": "E0401: cannot modify parameter `xs`: arguments are passed by value"
+  },
+  {
+   "id": "G3",
+   "class": "G",
+   "task": "with_discount",
+   "py": "hidden",
+   "iris": "static",
+   "iris_note": "E0402: `i` is a copy of the loop element, so this change would be lost"
+  },
+  {
+   "id": "H1",
+   "class": "H",
+   "task": "lru_trace",
+   "py": "examples",
+   "iris": "examples"
+  },
+  {
+   "id": "H2",
+   "class": "H",
+   "task": "wrap",
+   "py": "hidden",
+   "iris": "hidden"
+  },
+  {
+   "id": "H3",
+   "class": "H",
+   "task": "days_between",
+   "py": "examples",
+   "iris": "examples"
+  },
+  {
+   "id": "H4",
+   "class": "H",
+   "task": "format_table",
+   "py": "examples",
+   "iris": "examples"
+  },
+  {
+   "id": "H5",
+   "class": "H",
+   "task": "topo_sort",
+   "py": "hidden",
+   "iris": "hidden"
+  }
+ ],
+ "static_ms": {
+  "py": [
+   96.36520000640303,
+   92.60620002169162,
+   89.85759998904541,
+   88.88749999459833,
+   88.35279999766499,
+   90.04720003576949,
+   91.35999996215105,
+   86.88879996770993,
+   91.95699996780604,
+   89.02880002278835,
+   89.80630000587553,
+   88.59170001232997,
+   89.8958999896422,
+   89.43599998019636,
+   91.31430002162233,
+   90.70350002730265,
+   89.99419998144731,
+   88.98180001415312,
+   93.52210001088679,
+   92.45940000982955,
+   90.65090003423393,
+   90.75640002265573,
+   88.51530001265928,
+   87.57079998031259,
+   85.3235999820754,
+   87.9049000213854,
+   88.50290003465489,
+   91.06040000915527,
+   90.03780002240092,
+   88.06229999754578,
+   87.59330003522336,
+   87.24419999634847
+  ],
+  "iris": [
+   127.44340003700927,
+   21.25809999415651,
+   22.614300018176436,
+   20.696300023701042,
+   20.907799946144223,
+   21.00310003152117,
+   20.000599964987487,
+   20.38529998390004,
+   37.71710000000894,
+   20.88929997989908,
+   20.95299999928102,
+   20.181300002150238,
+   20.713200035970658,
+   18.992000026628375,
+   20.49329999135807,
+   21.748200000729412,
+   21.073399984743446,
+   22.10539998486638,
+   35.619999980553985,
+   21.13639999879524,
+   20.997900050133467,
+   19.788599980529398,
+   20.950699981767684,
+   21.335400000680238,
+   21.057200036011636,
+   21.270999975968152,
+   19.777200010139495,
+   20.623499993234873,
+   20.03559999866411,
+   20.51579998806119,
+   20.562099991366267
+  ]
+ }
+}

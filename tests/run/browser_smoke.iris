@@ -1,0 +1,10 @@
+def main() -> Result[None] uses browser:
+    page = browser.open("data:text/html,<title>T</title><h1>Hello</h1><form><label>Email <input name=email></label><button type=button id=b onclick=\"document.title='clicked'\">Go</button></form>")?
+    print(page.title())
+    page.fill("label=Email", "ada@example.com")?
+    page.click("text=Go")?
+    print(page.title(), page.value("name=email")?)
+    print(page.entered())
+    print(page.snapshot())
+    page.close()
+    return Ok(None)

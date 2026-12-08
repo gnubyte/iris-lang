@@ -1,0 +1,18 @@
+# expect: E0601, E0602, E0608, E0611
+goal no_checks(x: int) -> int:
+    """Double x."""
+    attempts = 2
+
+goal bad_setting(x: int) -> int:
+    """Double x."""
+    atempts = 3
+    check result == x * 2
+
+goal bad_body(x: int) -> int:
+    """Double x."""
+    assert result == x * 2
+    check result == x * 2
+
+def hole(x: int) -> int:
+    """Not written yet."""
+    ...

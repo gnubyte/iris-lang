@@ -1,0 +1,26 @@
+class Headline:
+    title: str
+    bullets: list[str]
+
+goal headline_of(article: str) -> Headline:
+    """Write a headline (title) and a three-bullet summary for the article."""
+    attempts = 3
+    check len(result.title) > 0 and len(result.title) <= 60
+    check len(result.bullets) == 3
+    check all(len(b) > 0 and len(b) <= 80 for b in result.bullets)
+
+path = env.args()[0]
+r = fs.read(path)
+if not r.is_ok():
+    print("unmet: cannot read input file")
+    exit(1)
+article = r.unwrap_or("")
+
+res = headline_of(article)
+match res:
+    case Ok(h):
+        print(json.dumps(h))
+        exit(0)
+    case Err(e):
+        print("unmet: " + e.msg)
+        exit(1)

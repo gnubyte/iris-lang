@@ -1,0 +1,25 @@
+# An app with string events, driven by tests/suite.rs through the same entry point the
+# desktop window and the WebAssembly page use (`App::event`). Not run by `iris run`.
+
+class Model:
+    name: str = ""
+    count: int = 0
+
+def init() -> Model:
+    return Model()
+
+def update(mut model: Model, event: Event):
+    if event.name == "name":
+        model.name = event.value
+    elif event.name == "add":
+        model.count += int(event.arg).unwrap_or(1)
+    elif event.name == "greet":
+        model.name = f"hello {event.value}"
+
+def view(model: Model) -> Node:
+    return ui.column([
+        ui.heading(f"{model.name}: {model.count}"),
+        ui.input(model.name, "name", placeholder="Name", on_enter="greet"),
+        ui.button("Add", "add"),
+        ui.button("+10", "add", arg="10"),
+    ])

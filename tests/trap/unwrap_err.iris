@@ -1,0 +1,2 @@
+# expect-trap: called `unwrap()` on an `Err`: not a valid integer
+print(int("abc").unwrap())

@@ -1,0 +1,5 @@
+[{"type": "Type", "control": "Employee", "text": "Grace Hopper"}, {"type": "Type", "control": "Amount", "text": "42.5"}, {"type": "Select", "control": "Category", "option": "Food"}, {"type": "Toggle", "control": "Manager approval attached (required over 100 USD)"}, {"type": "Click", "control": "Submit"}]
+%%%
+[{"type": "Type", "control": "Employee", "text": "Grace Hopper"}, {"type": "Type", "control": "Amount (USD)", "text": "42.5"}, {"type": "Select", "control": "Category", "option": "Meals"}, {"type": "Toggle", "control": "Manager approval attached (required over 100 USD)"}, {"type": "Click", "control": "Submit"}]
+%%%
+[{"type": "Type", "control": "Employee", "text": "Grace Hopper"}, {"type": "Type", "control": "Amount (USD)", "text": "42.5"}, {"type": "Select", "control": "Category", "option": "Meals"}, {"type": "Click", "control": "Submit"}]

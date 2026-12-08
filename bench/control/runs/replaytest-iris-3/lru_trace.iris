@@ -1,0 +1,13 @@
+def lru_trace(capacity: int, keys: list[str]) -> list[str]:
+    cache: list[str] = []
+    evicted: list[str] = []
+    for k in keys:
+        if k in cache:
+            cache.remove(k)
+            cache.append(k)
+        else:
+            if len(cache) >= capacity:
+                evicted.append(cache[0])
+                cache.pop(0)
+            cache.append(k)
+    return evicted

@@ -1,0 +1,44 @@
+# expect: E0203, E0208, E0301, E0309, E0311, E0725, E0726
+from typing import Generic, TypeVar
+
+T = TypeVar("T")
+
+class Box(Generic[T]):
+    value: T
+
+    def same(self, other: Box) -> bool:
+        return self.value == other.value
+
+class Point:
+    x: int
+
+class Cache[K, V]:
+    data: dict[K, V] = {}
+
+    def put(mut self, key: K, value: V):
+        self.data[key] = value
+
+    def find[K](self, key: K) -> V?:
+        return None
+
+class Wrong[int]:
+    v: int
+
+enum Maybe[T, T]:
+    Nothing
+    Just(value: T)
+
+def first(xs: list[U]) -> U:
+    return xs[0]
+
+def signatures(p: Point[int], c: Cache[str], m: Maybe):
+    pass
+
+def run():
+    c: Cache[str, int] = Cache()
+    c.put("a", "one")
+    c.put(1, 2)
+    unknown = Cache()
+    n: Box[str] = Box(3)
+    x: Box[int] = Box[str]("a")
+    print(c, unknown, n, x)

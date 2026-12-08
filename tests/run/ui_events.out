@@ -1,0 +1,8 @@
+Model(count=51, step=5, label='Total', log=['add', 'step', 'add', 'label'])
+<button type="button" data-on="add" data-arg="10">+10</button>
+<input type="text" value="abc" placeholder="p" data-on="label" data-enter="add">
+<label class="check"><input type="checkbox" data-on="step" data-arg="5" checked="checked"><span>Big steps</span></label>
+<select data-on="step"><option value="1">1</option><option value="2" selected="selected">2</option></select>
+<input type="text" value="x" data-on="label" data-enter="add">
+6 0 True
+0 []

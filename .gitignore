@@ -1,0 +1,13 @@
+# build output
+/target/
+/dist/
+
+# run logs written by the goal engine (prompts, replies, scoreboards)
+.iris/
+
+# `frozen/` directories are NOT ignored on purpose: frozen goal artifacts are
+# reviewable, diffable source of truth and belong in version control.
+mobile/android/dev.keystore
+
+# scratch copies made by bench/evaluate.iris (the report next to them is kept)
+bench/results/*/work/

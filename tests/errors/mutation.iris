@@ -1,0 +1,37 @@
+# expect: E0401, E0402, E0403, E0405, E0406, E0408, E0410
+class Acc:
+    total: int
+
+    def add(self, n: int):
+        self.total += n
+
+LOG = [1]
+
+def touch_param(xs: list[int]):
+    xs.append(1)
+
+def touch_loop(accs: list[Acc]) -> int:
+    for a in accs:
+        a.total += 1
+    return len(accs)
+
+def touch_global():
+    LOG.append(2)
+
+def swap(mut a: list[int], mut b: list[int]):
+    a.append(len(b))
+
+def closures() -> int:
+    count = 0
+    bump = lambda n: count + n
+    def inner(n: int) -> int:
+        count += n
+        return count
+    return bump(1) + inner(1)
+
+def strings(s: str, t: tuple[int, int]):
+    s[0] = "x"
+
+def tasks(mut xs: list[int]) -> int:
+    t = spawn swap(xs, xs)
+    return len(xs)

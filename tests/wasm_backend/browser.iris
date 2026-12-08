@@ -1,0 +1,276 @@
+# The ahead-of-time WebAssembly backend against the interpreter, in a real browser engine.
+#
+# tests/wasm_backend.rs compiles kernels.iris with `iris build --target wasm` and runs this program:
+#
+#     iris run tests/wasm_backend/browser.iris -- <the module as base64 text> tests/wasm_backend/kernels.iris
+#
+# Every `check_*` line calls a kernel twice: here, in the interpreter, and in the page, in
+# the compiled module. The quoted call is what the page runs (`nan` and `inf` stand for the
+# float constants). tests/wasm_backend.rs reads the same quoted calls for its in-process comparison,
+# so the two tests always cover the same cases.
+
+from kernels import fib, fib_iter, gcd, gcd_builtin, collatz_steps, first_long_collatz, is_prime, count_primes
+from kernels import power_mod, power, square, triangle, digit_sum, div_mod, halves, popcount, bit_mix
+from kernels import sum_range, count_range, sum_odds_below, countdown, loop_sum, sign, clamp_int, add_one, negate
+from kernels import is_even, is_odd, ackermann, mandelbrot, mandelbrot_area, hypot, sqrt_newton, pi_leibniz
+from kernels import poly, average, float_div_mod, clamp, to_cents, rounding, same_float, is_finite, distance
+from kernels import in_band, logic, truth, spin
+
+# Instantiates the module and defines `irisCall("name(args)")`, which returns the result as
+# text: an int in decimal, a float in its shortest exact form, a bool as 0 or 1, `None`, or
+# `trap <code> <line> <error class>` with the module's own account of why it stopped.
+LOADER = """
+(async () => {
+  const bytes = Uint8Array.from(atob('@MODULE@'), (c) => c.charCodeAt(0));
+  const { instance } = await WebAssembly.instantiate(bytes);
+  const x = instance.exports;
+  window.irisCall = (label) => {
+    const open = label.indexOf('(');
+    const text = label.slice(open + 1, -1).trim();
+    const args = text === '' ? [] : text.split(',').map((raw) => {
+      const s = raw.trim();
+      if (s === 'True') return 1;
+      if (s === 'False') return 0;
+      if (s === 'nan') return NaN;
+      if (s === 'inf') return Infinity;
+      if (s === '-inf') return -Infinity;
+      return /^-?[0-9]+$/.test(s) ? BigInt(s) : Number(s);
+    });
+    x.iris_trap.value = 0;
+    x.iris_trap_line.value = 0;
+    try {
+      const r = x[label.slice(0, open)](...args);
+      if (r === undefined) return 'None';
+      if (typeof r === 'bigint') return r.toString();
+      if (Number.isNaN(r)) return 'nan';
+      if (r === Infinity) return 'inf';
+      if (r === -Infinity) return '-inf';
+      if (Object.is(r, -0)) return '-0.0';
+      return String(r);
+    } catch (e) {
+      return 'trap ' + x.iris_trap.value + ' ' + x.iris_trap_line.value + ' ' + e.constructor.name;
+    }
+  };
+  return Object.keys(x).length;
+})()
+"""
+
+# The values of the module's `iris_trap` global (see `trap_message` in src/wasm_backend.rs).
+TRAPS = {
+    1: "integer overflow",
+    2: "division by zero",
+    3: "modulo by zero",
+    4: "negative exponent on an int",
+    5: "shift amount out of range",
+    6: "float cannot be converted to int",
+    7: "math.sqrt of a negative number",
+    8: "assertion failed",
+    9: "range() step must not be zero",
+}
+
+def wasm(page: Page, label: str) -> str uses browser:
+    match page.eval("irisCall('" + label + "')"):
+        case Ok(reply):
+            return reply.as_str() or "no text reply"
+        case Err(e):
+            return "error: " + e.msg
+
+def report(label: str, expected: str, got: str) -> int:
+    if expected == got:
+        print(f"{label} = {expected} ok")
+        return 1
+    print(f"{label} = {expected} MISMATCH: the compiled module gave {got}")
+    return 0
+
+def check_int(page: Page, label: str, expected: int) -> int uses browser:
+    return report(label, str(expected), wasm(page, label))
+
+def check_bool(page: Page, label: str, expected: bool) -> int uses browser:
+    got = wasm(page, label)
+    if got == "1":
+        got = "True"
+    elif got == "0":
+        got = "False"
+    return report(label, str(expected), got)
+
+def check_float(page: Page, label: str, expected: float) -> int uses browser:
+    got = wasm(page, label)
+    match float(got):
+        case Ok(value):
+            # Printing both the same way compares the exact values (and the sign of zero).
+            return report(label, str(expected), str(value))
+        case Err(_):
+            return report(label, str(expected), got)
+
+def check_none(page: Page, label: str) -> int uses browser:
+    return report(label, "None", wasm(page, label))
+
+def check_trap(page: Page, source: list[str], label: str, why: str) -> int uses browser:
+    # The module names the reason and the source line; show that line's text.
+    parts = wasm(page, label).split(" ")
+    if len(parts) != 4 or parts[0] != "trap":
+        return report(label + " traps", why, "no trap, but " + " ".join(parts))
+    code = int(parts[1]).unwrap_or(0)
+    line = int(parts[2]).unwrap_or(0)
+    where = "an unknown line"
+    if 0 < line <= len(source):
+        where = "`" + source[line - 1].strip() + "`"
+    return report(f"{label} traps at {where}", why, TRAPS.get(code, "no trap recorded") if parts[3] == "RuntimeError" else parts[3])
+
+def main() -> Result[None] uses browser, fs, env:
+    args = env.args()
+    if len(args) < 2:
+        return Err("usage: iris run tests/wasm_backend/browser.iris -- <module.wasm as base64 text> <kernels.iris>")
+    module = fs.read(args[0])?.strip()
+    source = fs.read(args[1])?.splitlines()
+    page = browser.open("data:text/html,<title>iris aot</title>")?
+    exports = page.eval(LOADER.replace("@MODULE@", module))?
+    print("the module instantiated with", exports.as_int() or 0, "exports")
+    r: list[int] = []
+
+    # ---- integers
+    r.append(check_int(page, "fib(0)", fib(0)))
+    r.append(check_int(page, "fib(1)", fib(1)))
+    r.append(check_int(page, "fib(22)", fib(22)))
+    r.append(check_int(page, "fib_iter(10)", fib_iter(10)))
+    r.append(check_int(page, "fib_iter(91)", fib_iter(91)))
+    r.append(check_trap(page, source, "fib_iter(92)", "integer overflow"))
+    r.append(check_int(page, "gcd(1071, 462)", gcd(1071, 462)))
+    r.append(check_int(page, "gcd(0, 9)", gcd(0, 9)))
+    r.append(check_int(page, "gcd(-12, 18)", gcd(-12, 18)))
+    r.append(check_int(page, "gcd(12, -18)", gcd(12, -18)))
+    r.append(check_int(page, "gcd_builtin(1071, 462)", gcd_builtin(1071, 462)))
+    r.append(check_int(page, "gcd_builtin(-12, 18)", gcd_builtin(-12, 18)))
+    r.append(check_int(page, "gcd_builtin(0, 0)", gcd_builtin(0, 0)))
+    r.append(check_int(page, "collatz_steps(27)", collatz_steps(27)))
+    r.append(check_int(page, "collatz_steps(1)", collatz_steps(1)))
+    r.append(check_int(page, "first_long_collatz(100)", first_long_collatz(100)))
+    r.append(check_bool(page, "is_prime(97)", is_prime(97)))
+    r.append(check_bool(page, "is_prime(91)", is_prime(91)))
+    r.append(check_bool(page, "is_prime(2)", is_prime(2)))
+    r.append(check_bool(page, "is_prime(-7)", is_prime(-7)))
+    r.append(check_int(page, "count_primes(2000)", count_primes(2000)))
+    r.append(check_int(page, "power_mod(2, 62, 1000000007)", power_mod(2, 62, 1000000007)))
+    r.append(check_int(page, "power_mod(3, 200, 13)", power_mod(3, 200, 13)))
+    r.append(check_int(page, "power_mod(7, 0, 5)", power_mod(7, 0, 5)))
+    r.append(check_int(page, "power(2, 62)", power(2, 62)))
+    r.append(check_int(page, "power(-2, 63)", power(-2, 63)))
+    r.append(check_int(page, "power(3, 0)", power(3, 0)))
+    r.append(check_int(page, "power(10, 18)", power(10, 18)))
+    r.append(check_trap(page, source, "power(2, 63)", "integer overflow"))
+    r.append(check_trap(page, source, "power(2, -1)", "negative exponent on an int"))
+    r.append(check_int(page, "square(3037000499)", square(3037000499)))
+    r.append(check_trap(page, source, "square(3037000500)", "integer overflow"))
+    r.append(check_int(page, "triangle(100)", triangle(100)))
+    r.append(check_trap(page, source, "triangle(-1)", "assertion failed"))
+    r.append(check_int(page, "digit_sum(987654321)", digit_sum(987654321)))
+    r.append(check_int(page, "digit_sum(-405)", digit_sum(-405)))
+    r.append(check_int(page, "div_mod(7, 2)", div_mod(7, 2)))
+    r.append(check_int(page, "div_mod(-7, 2)", div_mod(-7, 2)))
+    r.append(check_int(page, "div_mod(7, -2)", div_mod(7, -2)))
+    r.append(check_int(page, "div_mod(-7, -2)", div_mod(-7, -2)))
+    r.append(check_trap(page, source, "div_mod(1, 0)", "division by zero"))
+    r.append(check_trap(page, source, "div_mod(-9223372036854775808, -1)", "integer overflow"))
+    r.append(check_int(page, "halves(17)", halves(17)))
+    r.append(check_int(page, "halves(-17)", halves(-17)))
+    r.append(check_int(page, "halves(0)", halves(0)))
+    r.append(check_int(page, "popcount(255)", popcount(255)))
+    r.append(check_int(page, "popcount(9223372036854775807)", popcount(9223372036854775807)))
+    r.append(check_trap(page, source, "popcount(-1)", "assertion failed"))
+    r.append(check_int(page, "bit_mix(1234567, 5)", bit_mix(1234567, 5)))
+    r.append(check_int(page, "bit_mix(-9, 2)", bit_mix(-9, 2)))
+    r.append(check_int(page, "bit_mix(1, 62)", bit_mix(1, 62)))
+    r.append(check_trap(page, source, "bit_mix(1, 64)", "shift amount out of range"))
+    r.append(check_trap(page, source, "bit_mix(4, 62)", "integer overflow"))
+    r.append(check_int(page, "sum_range(0, 10, 3)", sum_range(0, 10, 3)))
+    r.append(check_int(page, "sum_range(10, 0, -3)", sum_range(10, 0, -3)))
+    r.append(check_int(page, "sum_range(5, 5, 1)", sum_range(5, 5, 1)))
+    r.append(check_int(page, "sum_range(0, 10, -1)", sum_range(0, 10, -1)))
+    r.append(check_trap(page, source, "sum_range(9223372036854775800, 9223372036854775807, 5)", "integer overflow"))
+    r.append(check_int(page, "count_range(0, 10, 3)", count_range(0, 10, 3)))
+    r.append(check_int(page, "count_range(9223372036854775800, 9223372036854775807, 5)", count_range(9223372036854775800, 9223372036854775807, 5)))
+    r.append(check_int(page, "count_range(-9223372036854775800, -9223372036854775808, -5)", count_range(-9223372036854775800, -9223372036854775807 - 1, -5)))
+    r.append(check_int(page, "count_range(9223372036854775806, 9223372036854775807, 1)", count_range(9223372036854775806, 9223372036854775807, 1)))
+    r.append(check_trap(page, source, "sum_range(0, 10, 0)", "range() step must not be zero"))
+    r.append(check_int(page, "sum_odds_below(10)", sum_odds_below(10)))
+    r.append(check_int(page, "countdown(9)", countdown(9)))
+    r.append(check_int(page, "countdown(0)", countdown(0)))
+    r.append(check_int(page, "loop_sum(100000)", loop_sum(100000)))
+    r.append(check_int(page, "sign(-5)", sign(-5)))
+    r.append(check_int(page, "sign(0)", sign(0)))
+    r.append(check_int(page, "sign(12)", sign(12)))
+    r.append(check_int(page, "clamp_int(15, 0, 10)", clamp_int(15, 0, 10)))
+    r.append(check_int(page, "clamp_int(-3, 0, 10)", clamp_int(-3, 0, 10)))
+    r.append(check_int(page, "add_one(41)", add_one(41)))
+    r.append(check_trap(page, source, "add_one(9223372036854775807)", "integer overflow"))
+    r.append(check_int(page, "negate(5)", negate(5)))
+    r.append(check_trap(page, source, "negate(-9223372036854775808)", "integer overflow"))
+
+    # ---- recursion
+    r.append(check_bool(page, "is_even(10)", is_even(10)))
+    r.append(check_bool(page, "is_odd(7)", is_odd(7)))
+    r.append(check_bool(page, "is_even(7)", is_even(7)))
+    r.append(check_int(page, "ackermann(2, 3)", ackermann(2, 3)))
+    r.append(check_int(page, "ackermann(3, 3)", ackermann(3, 3)))
+
+    # ---- floats
+    r.append(check_int(page, "mandelbrot(0.0, 0.0, 200)", mandelbrot(0.0, 0.0, 200)))
+    r.append(check_int(page, "mandelbrot(-0.75, 0.1, 500)", mandelbrot(-0.75, 0.1, 500)))
+    r.append(check_int(page, "mandelbrot(1.0, 1.0, 50)", mandelbrot(1.0, 1.0, 50)))
+    r.append(check_int(page, "mandelbrot_area(24, 100)", mandelbrot_area(24, 100)))
+    r.append(check_float(page, "hypot(3.0, 4.0)", hypot(3.0, 4.0)))
+    r.append(check_float(page, "hypot(1.0, 1.0)", hypot(1.0, 1.0)))
+    r.append(check_float(page, "sqrt_newton(2.0)", sqrt_newton(2.0)))
+    r.append(check_float(page, "sqrt_newton(0.0)", sqrt_newton(0.0)))
+    r.append(check_float(page, "sqrt_newton(1e10)", sqrt_newton(1e10)))
+    r.append(check_trap(page, source, "sqrt_newton(-1.0)", "assertion failed"))
+    r.append(check_float(page, "hypot(nan, 1.0)", hypot(math.nan, 1.0)))
+    r.append(check_float(page, "pi_leibniz(1000)", pi_leibniz(1000)))
+    r.append(check_float(page, "poly(1.5)", poly(1.5)))
+    r.append(check_float(page, "poly(-2.0)", poly(-2.0)))
+    r.append(check_float(page, "average(3, 4)", average(3, 4)))
+    r.append(check_float(page, "average(-1, 0)", average(-1, 0)))
+    r.append(check_float(page, "float_div_mod(7.5, 2.0)", float_div_mod(7.5, 2.0)))
+    r.append(check_float(page, "float_div_mod(-7.5, 2.0)", float_div_mod(-7.5, 2.0)))
+    r.append(check_float(page, "float_div_mod(7.5, -2.0)", float_div_mod(7.5, -2.0)))
+    r.append(check_trap(page, source, "float_div_mod(1.0, 0.0)", "division by zero"))
+    r.append(check_float(page, "clamp(1.5, 0.0, 1.0)", clamp(1.5, 0.0, 1.0)))
+    r.append(check_float(page, "clamp(-0.5, 0.0, 1.0)", clamp(-0.5, 0.0, 1.0)))
+    r.append(check_float(page, "clamp(nan, 0.0, 1.0)", clamp(math.nan, 0.0, 1.0)))
+    r.append(check_int(page, "to_cents(19.99)", to_cents(19.99)))
+    r.append(check_int(page, "to_cents(0.125)", to_cents(0.125)))
+    r.append(check_int(page, "to_cents(-0.135)", to_cents(-0.135)))
+    r.append(check_trap(page, source, "to_cents(1e300)", "float cannot be converted to int"))
+    r.append(check_int(page, "rounding(2.5)", rounding(2.5)))
+    r.append(check_int(page, "rounding(-2.5)", rounding(-2.5)))
+    r.append(check_int(page, "rounding(-0.5)", rounding(-0.5)))
+    r.append(check_trap(page, source, "rounding(nan)", "float cannot be converted to int"))
+    r.append(check_bool(page, "same_float(nan, nan)", same_float(math.nan, math.nan)))
+    r.append(check_bool(page, "same_float(0.0, -0.0)", same_float(0.0, -0.0)))
+    r.append(check_bool(page, "same_float(inf, -inf)", same_float(math.inf, -math.inf)))
+    r.append(check_bool(page, "same_float(1.5, 1.5)", same_float(1.5, 1.5)))
+    r.append(check_bool(page, "is_finite(1.0)", is_finite(1.0)))
+    r.append(check_bool(page, "is_finite(inf)", is_finite(math.inf)))
+    r.append(check_bool(page, "is_finite(nan)", is_finite(math.nan)))
+    r.append(check_float(page, "distance(-2.5)", distance(-2.5)))
+    r.append(check_float(page, "distance(-0.0)", distance(-0.0)))
+
+    # ---- bools and None
+    r.append(check_bool(page, "in_band(5, 0, 10)", in_band(5, 0, 10)))
+    r.append(check_bool(page, "in_band(10, 0, 10)", in_band(10, 0, 10)))
+    r.append(check_bool(page, "in_band(-1, 0, 10)", in_band(-1, 0, 10)))
+    r.append(check_bool(page, "logic(True, False, 0)", logic(True, False, 0)))
+    r.append(check_bool(page, "logic(False, False, 9)", logic(False, False, 9)))
+    r.append(check_bool(page, "logic(True, True, 9)", logic(True, True, 9)))
+    r.append(check_bool(page, "logic(False, True, 0)", logic(False, True, 0)))
+    r.append(check_int(page, "truth(True, 0, 0.0)", truth(True, 0, 0.0)))
+    r.append(check_int(page, "truth(False, 5, nan)", truth(False, 5, math.nan)))
+    r.append(check_int(page, "truth(True, -1, -0.0)", truth(True, -1, -0.0)))
+    spin(1000)
+    r.append(check_none(page, "spin(1000)"))
+
+    page.close()
+    print(f"{sum(r)} of {len(r)} calls agree with the interpreter")
+    if sum(r) != len(r):
+        return Err("the compiled module disagrees with the interpreter")
+    return Ok(None)

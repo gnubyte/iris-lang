@@ -1,0 +1,12 @@
+# iris:frozen goal=evaluate spec=4a90d585a5e8698c model=file-handoff attempts=1 solved=2026-11-22T04:53:33Z
+# Written by a model, verified by the 3 check(s) of the goal. Regenerate with `iris solve --resolve`.
+def evaluate(e: Expr) -> float:
+    match e:
+        case Num(v):
+            return v
+        case Add(left, right):
+            return evaluate(left) + evaluate(right)
+        case Mul(left, right):
+            return evaluate(left) * evaluate(right)
+        case Neg(inner):
+            return -evaluate(inner)

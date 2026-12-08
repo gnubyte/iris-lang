@@ -1,0 +1,170 @@
+{
+ "word_freq": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "basic"
+ },
+ "top_k": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "basic"
+ },
+ "parse_kv": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "basic"
+ },
+ "median": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "basic"
+ },
+ "rle": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "basic"
+ },
+ "roman": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "basic"
+ },
+ "balanced": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "basic"
+ },
+ "invoice_total": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "basic"
+ },
+ "with_discount": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "basic"
+ },
+ "evaluate": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "basic"
+ },
+ "merge_intervals": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "basic"
+ },
+ "matrix_mul": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "basic"
+ },
+ "calc": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "hard"
+ },
+ "topo_sort": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "hard"
+ },
+ "apply_ops": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "hard"
+ },
+ "parse_csv_line": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "hard"
+ },
+ "days_between": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "hard"
+ },
+ "wrap": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "hard"
+ },
+ "shortest_path": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "hard"
+ },
+ "format_table": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "hard"
+ },
+ "lru_trace": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "hard"
+ },
+ "region_stats": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "hard"
+ },
+ "run_ledger": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "large"
+ },
+ "run_vm": {
+  "passed": true,
+  "compiled": true,
+  "fixes": 0,
+  "detail": [],
+  "tier": "large"
+ }
+}

@@ -1,0 +1,53 @@
+# Speed of the three ways to run the same program:
+#
+#   compiled     iris build --aot   (machine code, through rustc)
+#   interpreted  iris run           (the tree-walking interpreter)
+#   CPython      python x.py        (the same algorithm in Python)
+#
+# Run from the repository root:
+#
+#   iris run bench/speed/run.iris -- [path to iris] [python command] [runs]
+#
+# Times are wall-clock for the whole process, best of N runs, so start-up is
+# included. All three must print the same output or the row is reported as wrong.
+
+NAMES = ["fib", "loops", "sieve", "nbody", "words", "sorting"]
+DIR = "bench/speed"
+
+def best_of(cmd: list[str], runs: int) -> Result[tuple[float, str]] uses proc, time:
+    best = 1.0e9
+    out = ""
+    for i in range(runs):
+        t0 = time.monotonic()
+        r = proc.run(cmd)?
+        dt = time.monotonic() - t0
+        if r.code != 0:
+            return Err(f"`{cmd[0]}` exited with code {r.code}: {r.stderr.strip()}")
+        out = r.stdout.replace("\r\n", "\n").strip()
+        if dt < best:
+            best = dt
+    return (best, out)
+
+def main() -> Result[None] uses proc, time, env, fs:
+    args = env.args()
+    iris = args[0] if len(args) > 0 else "iris"
+    python = args[1] if len(args) > 1 else "python"
+    runs = int(args[2])? if len(args) > 2 else 3
+    suffix = ".exe" if env.get("OS") == "Windows_NT" else ""
+    bin = f"{DIR}/.iris/bin"
+    fs.mkdir(f"{DIR}/.iris")?
+    fs.mkdir(bin)?
+    print(f"{'benchmark':<10}{'CPython':>10}{'iris run':>10}{'compiled':>10}{'vs CPython':>13}{'vs iris run':>13}")
+    for name in NAMES:
+        exe = f"{bin}/{name}{suffix}"
+        built = proc.run([iris, "build", f"{DIR}/{name}.iris", "--aot", "-o", exe])?
+        if built.code != 0:
+            print(f"{name:<10} did not build: {built.stderr.strip()}")
+            continue
+        (t_py, out_py) = best_of([python, f"{DIR}/{name}.py"], runs)?
+        (t_run, out_run) = best_of([iris, "run", f"{DIR}/{name}.iris"], runs)?
+        (t_aot, out_aot) = best_of([exe], runs)?
+        same = out_py == out_run and out_run == out_aot
+        note = "" if same else "   OUTPUTS DIFFER"
+        print(f"{name:<10}{t_py:>9.3f}s{t_run:>9.3f}s{t_aot:>9.3f}s{t_py / t_aot:>12.1f}x{t_run / t_aot:>12.1f}x{note}")
+    return Ok(None)

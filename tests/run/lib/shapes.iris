@@ -1,0 +1,20 @@
+# A small library module imported by tests/run/modules.iris.
+PI_ISH = 3.14
+
+enum Shape:
+    Circle(r: float)
+    Square(side: float)
+
+class Box:
+    label: str
+    shape: Shape
+
+def area(s: Shape) -> float:
+    match s:
+        case Circle(r):
+            return PI_ISH * r * r
+        case Square(side):
+            return side * side
+
+def describe(b: Box) -> str:
+    return f"{b.label}: {area(b.shape):.2f}"

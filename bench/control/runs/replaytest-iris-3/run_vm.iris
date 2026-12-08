@@ -1,0 +1,120 @@
+def is_int_text(s: str) -> bool:
+    body = s
+    if len(s) > 0 and s[0] == "-":
+        body = s[1:]
+    if len(body) == 0:
+        return False
+    for ch in body:
+        if ch not in "0123456789":
+            return False
+    return int(s).is_ok()
+
+
+def run_vm(program: str, max_steps: int) -> Result[list[int]]:
+    instrs: list[list[str]] = []
+    for raw in program.split("\n"):
+        code = raw.split("#")[0]
+        for part in code.split(";"):
+            words = [w for w in part.split(" ") if w != ""]
+            if len(words) > 0:
+                instrs.append(words)
+
+    labels: dict[str, int] = {}
+    for i, w in enumerate(instrs):
+        op = w[0]
+        nargs = len(w) - 1
+        if op == "label":
+            if nargs != 1:
+                return Err("bad label")
+            if w[1] in labels:
+                return Err("duplicate label")
+            labels[w[1]] = i
+        elif op == "push":
+            if nargs != 1 or not is_int_text(w[1]):
+                return Err("bad push")
+        elif op == "jmp" or op == "jz" or op == "call":
+            if nargs != 1:
+                return Err("bad operand")
+        elif op == "pop" or op == "dup" or op == "swap" or op == "add" or op == "sub" or op == "mul" or op == "div" or op == "mod" or op == "print" or op == "ret" or op == "halt":
+            if nargs != 0:
+                return Err("bad operand")
+        else:
+            return Err("unknown instruction")
+
+    for w in instrs:
+        if w[0] == "jmp" or w[0] == "jz" or w[0] == "call":
+            if w[1] not in labels:
+                return Err("undefined label")
+
+    stack: list[int] = []
+    calls: list[int] = []
+    out: list[int] = []
+    pc = 0
+    steps = 0
+    while pc < len(instrs):
+        if steps >= max_steps:
+            return Err("step limit exceeded")
+        steps += 1
+        w = instrs[pc]
+        op = w[0]
+        pc += 1
+        if op == "push":
+            stack.append(int(w[1]).unwrap_or(0))
+        elif op == "pop":
+            if len(stack) < 1:
+                return Err("stack underflow")
+            stack.pop()
+        elif op == "dup":
+            if len(stack) < 1:
+                return Err("stack underflow")
+            stack.append(stack[len(stack) - 1])
+        elif op == "swap":
+            if len(stack) < 2:
+                return Err("stack underflow")
+            a = stack.pop()
+            b = stack.pop()
+            stack.append(a)
+            stack.append(b)
+        elif op == "add" or op == "sub" or op == "mul" or op == "div" or op == "mod":
+            if len(stack) < 2:
+                return Err("stack underflow")
+            b = stack.pop()
+            a = stack.pop()
+            if op == "add":
+                stack.append(a + b)
+            elif op == "sub":
+                stack.append(a - b)
+            elif op == "mul":
+                stack.append(a * b)
+            elif op == "div":
+                if b == 0:
+                    return Err("division by zero")
+                stack.append(a // b)
+            else:
+                if b == 0:
+                    return Err("division by zero")
+                stack.append(a % b)
+        elif op == "print":
+            if len(stack) < 1:
+                return Err("stack underflow")
+            out.append(stack.pop())
+        elif op == "label":
+            pass
+        elif op == "jmp":
+            pc = labels[w[1]]
+        elif op == "jz":
+            if len(stack) < 1:
+                return Err("stack underflow")
+            v = stack.pop()
+            if v == 0:
+                pc = labels[w[1]]
+        elif op == "call":
+            calls.append(pc)
+            pc = labels[w[1]]
+        elif op == "ret":
+            if len(calls) == 0:
+                return Err("ret with no return address")
+            pc = calls.pop()
+        elif op == "halt":
+            break
+    return Ok(out)

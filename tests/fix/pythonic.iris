@@ -1,0 +1,29 @@
+# Written the way a Python/JS programmer (or model) would. `iris fix` repairs all of it.
+class Counter:
+    def __init__(self, start: int, step: int = 1):
+        self.value = start
+        self.step = step
+
+    def bump(self):
+        self.value += self.step
+
+def total(counters: list[Counter]):
+    result = 0
+    for c in counters:
+        c.bump()
+        result += c.value
+    return result
+
+def save(path: str, text: str) -> Result[None]:
+    fs.write(path, text)
+    return Ok(None)
+
+async def main() -> Result[None]:
+    cs = [Counter(1), Counter(10, 5)]
+    if len(cs) === 2 && true:
+        cs.push(Counter(100))
+    print("total: " + total(cs))
+    count = 0
+    count++
+    await save("out.txt", "x")
+    return Ok(None)

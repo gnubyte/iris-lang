@@ -1,0 +1,8 @@
+Sure! Here is the summary:
+{"title": "A new language", "bullets": ["It is built around LLMs", "It measures goals in absolute terms and keeps retrying until every single check is satisfied", "It freezes outputs", "Replays need no model"], "sentiment": "great"}
+%%%
+{"title": "Iris: a language for LLM work", "bullets": ["Built around LLMs", "Measures goals in absolutes", "Freezes and replays outputs"], "sentiment": "positive", "extra": 1}
+%%%
+```json
+{"title": "Iris: a language for LLM work", "bullets": ["Built around LLMs", "Measures goals in absolutes", "Freezes and replays outputs"], "sentiment": "positive"}
+```

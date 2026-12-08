@@ -1,0 +1,25 @@
+class Triage:
+    label: str
+    confidence: float
+
+goal triage_of(message: str) -> Triage:
+    """Classify the customer support message as billing, bug, feature or other."""
+    attempts = 3
+    check result.label in ["billing", "bug", "feature", "other"]
+    check result.confidence >= 0.0 and result.confidence <= 1.0
+
+path = env.args()[0]
+r = fs.read(path)
+if not r.is_ok():
+    print("unmet: cannot read input file")
+    exit(1)
+message = r.unwrap_or("")
+
+res = triage_of(message)
+match res:
+    case Ok(t):
+        print(json.dumps(t))
+        exit(0)
+    case Err(e):
+        print("unmet: " + e.msg)
+        exit(1)

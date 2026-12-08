@@ -1,0 +1,42 @@
+# A goal solved through the OpenAI-compatible provider (the protocol spoken by
+# Ollama, LM Studio, vLLM and llama.cpp), against a fake server written in Iris.
+# The first reply violates a check on purpose, so the feedback round is exercised.
+class Verdict:
+    label: str
+    confidence: float
+
+def fake_server(server: Server) uses net:
+    n = 0
+    while True:
+        req = server.accept()
+        if req is None:
+            break
+        n += 1
+        body = json.loads(req.body).unwrap()
+        messages = body["messages"].as_list().unwrap()
+        schema = "yes" if body.get("response_format") is not None else "no"
+        print(f"request {n}: path={req.path} model={body['model']} messages={len(messages)} schema={schema} auth={'authorization' in req.headers}")
+        content = '{"label": "spam", "confidence": 2.5}' if n == 1 else '{"label": "spam", "confidence": 0.93}'
+        reply = {
+            "model": "fake-1",
+            "choices": [{"message": {"role": "assistant", "content": content}}],
+            "usage": {"prompt_tokens": 100, "completion_tokens": 12},
+        }
+        server.reply(req, http.json_response(reply))
+
+goal classify(text: str, port: int) -> Verdict:
+    """Classify the message as spam or ham, with a confidence between 0 and 1."""
+    provider = f"openai:http://127.0.0.1:{port}/v1"
+    model = "fake-1"
+    attempts = 3
+    freeze = False
+    check result.label in ["spam", "ham"]
+    check result.confidence >= 0.0 and result.confidence <= 1.0
+
+def main() -> Result[None] uses net, llm:
+    server = http.listen(0)?
+    _ = spawn fake_server(server)
+    verdict = classify("WIN A FREE CRUISE!!!", server.port)?
+    print(verdict)
+    server.close()
+    return Ok(None)

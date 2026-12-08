@@ -1,0 +1,134 @@
+def is_int_text(s: str) -> bool:
+    body = s
+    if len(s) > 0 and s[0] == "-":
+        body = s[1:]
+    if body == "":
+        return False
+    for ch in body:
+        if ch not in "0123456789":
+            return False
+    return True
+
+
+def parse_program(program: str) -> list[list[str]]:
+    instrs: list[list[str]] = []
+    for line in program.split("\n"):
+        code = line.split("#")[0]
+        for piece in code.split(";"):
+            words: list[str] = []
+            for w in piece.split(" "):
+                if w != "":
+                    words.append(w)
+            if len(words) > 0:
+                instrs.append(words)
+    return instrs
+
+
+def check_instr(ins: list[str]) -> str:
+    op = ins[0]
+    n = len(ins)
+    no_operand: list[str] = ["pop", "dup", "swap", "add", "sub", "mul", "div", "mod", "print", "ret", "halt"]
+    label_operand: list[str] = ["label", "jmp", "jz", "call"]
+    if op == "push":
+        if n == 2 and is_int_text(ins[1]):
+            return ""
+        return "bad push operand"
+    if op in label_operand:
+        if n == 2:
+            return ""
+        return "bad label operand"
+    if op in no_operand:
+        if n == 1:
+            return ""
+        return "extra operand"
+    return "unknown instruction"
+
+
+def run_vm(program: str, max_steps: int) -> Result[list[int]]:
+    instrs = parse_program(program)
+    labels: dict[str, int] = {}
+    idx = 0
+    for ins in instrs:
+        if ins[0] == "label" and len(ins) == 2:
+            if ins[1] in labels:
+                return Err("label defined twice")
+            labels[ins[1]] = idx
+        idx += 1
+    for ins in instrs:
+        err = check_instr(ins)
+        if err != "":
+            return Err(err)
+        if ins[0] in ["jmp", "jz", "call"]:
+            if ins[1] not in labels:
+                return Err("undefined label")
+    stack: list[int] = []
+    out: list[int] = []
+    calls: list[int] = []
+    pc = 0
+    steps = 0
+    total = len(instrs)
+    while pc < total:
+        if steps >= max_steps:
+            return Err("step limit exceeded")
+        steps += 1
+        ins = instrs[pc]
+        op = ins[0]
+        pc += 1
+        if op == "push":
+            stack.append(int(ins[1]).unwrap_or(0))
+        elif op == "pop":
+            if len(stack) < 1:
+                return Err("stack underflow")
+            stack.pop()
+        elif op == "dup":
+            if len(stack) < 1:
+                return Err("stack underflow")
+            stack.append(stack[len(stack) - 1])
+        elif op == "swap":
+            if len(stack) < 2:
+                return Err("stack underflow")
+            a = stack.pop()
+            b = stack.pop()
+            stack.append(a)
+            stack.append(b)
+        elif op == "add" or op == "sub" or op == "mul" or op == "div" or op == "mod":
+            if len(stack) < 2:
+                return Err("stack underflow")
+            b = stack.pop()
+            a = stack.pop()
+            if (op == "div" or op == "mod") and b == 0:
+                return Err("division by zero")
+            if op == "add":
+                stack.append(a + b)
+            elif op == "sub":
+                stack.append(a - b)
+            elif op == "mul":
+                stack.append(a * b)
+            elif op == "div":
+                stack.append(a // b)
+            else:
+                stack.append(a % b)
+        elif op == "print":
+            if len(stack) < 1:
+                return Err("stack underflow")
+            out.append(stack.pop())
+        elif op == "label":
+            pass
+        elif op == "jmp":
+            pc = labels[ins[1]]
+        elif op == "jz":
+            if len(stack) < 1:
+                return Err("stack underflow")
+            v = stack.pop()
+            if v == 0:
+                pc = labels[ins[1]]
+        elif op == "call":
+            calls.append(pc)
+            pc = labels[ins[1]]
+        elif op == "ret":
+            if len(calls) == 0:
+                return Err("ret with nothing to return to")
+            pc = calls.pop()
+        elif op == "halt":
+            break
+    return Ok(out)

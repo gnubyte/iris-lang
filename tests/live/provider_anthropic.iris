@@ -1,0 +1,43 @@
+# A goal solved through the Anthropic Messages API provider, against a fake
+# server written in Iris that prints what it received: endpoint, headers, body.
+class Verdict:
+    label: str
+    confidence: float
+
+def fake_server(server: Server) uses net:
+    while True:
+        req = server.accept()
+        if req is None:
+            break
+        body = json.loads(req.body).unwrap()
+        config = body.get("output_config")
+        has_format = config is not None and config.get("format") is not None
+        version = req.headers.get("anthropic-version", "?")
+        beta = req.headers.get("anthropic-beta", "-")
+        print(f"path={req.path} version={version} beta={beta} key={'x-api-key' in req.headers}")
+        print(f"model={body['model']} max_tokens={body['max_tokens']} fallbacks={body.get('fallbacks')} schema={has_format} temperature={'temperature' in body.keys()}")
+        reply = {
+            "type": "message",
+            "model": "claude-opus-5-5",
+            "stop_reason": "end_turn",
+            "content": [{"type": "thinking", "text": ""}, {"type": "text", "text": '{"label": "ham", "confidence": 0.8}'}],
+            "usage": {"input_tokens": 50, "output_tokens": 9},
+        }
+        server.reply(req, http.json_response(reply))
+
+goal classify(text: str, port: int) -> Verdict:
+    """Classify the message as spam or ham, with a confidence between 0 and 1."""
+    provider = f"anthropic:http://127.0.0.1:{port}"
+    attempts = 2
+    freeze = False
+    temperature = 0.2
+    check result.label in ["spam", "ham"]
+    check result.confidence >= 0.0 and result.confidence <= 1.0
+
+def main() -> Result[None] uses net, llm:
+    server = http.listen(0)?
+    _ = spawn fake_server(server)
+    verdict = classify("Lunch at noon?", server.port)?
+    print(verdict)
+    server.close()
+    return Ok(None)

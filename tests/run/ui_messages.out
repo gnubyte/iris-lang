@@ -1,0 +1,10 @@
+[Item(id=1, name='green tea', qty=1), Item(id=3, name='milk', qty=2)] '' URGENT
+True Msg.Add {"type":"Rename","id":1,"name":"x"} {"type":"Reset"}
+[Msg.Draft(text='a'), Msg.Draft(text='b')] Msg.Rename(id=7, name='seven')
+<button type="button" data-msg="{&quot;type&quot;:&quot;Add&quot;}">Add</button>
+<button type="button" data-msg="{&quot;type&quot;:&quot;More&quot;,&quot;id&quot;:3}">+</button>
+<label class="check"><input type="checkbox" data-msg="{&quot;type&quot;:&quot;OnlyLow&quot;,&quot;on&quot;:&quot; \u0001iRiS:vAlUe\u0001 &quot;}" checked="checked"><span>Only low stock</span></label>
+<div class="row"><input type="text" value="salt" data-msg="...9,&quot;name&quot;:&quot; \u0001iRiS:vAlUe\u0001 &quot;}"><p>x1</p><button type="button" data-msg="{&quot;type&quot;:&quot;More&quot;,&quot;id&quot;:9}">+</button><button type="button" data-msg="{&quot;type&quot;:&quot;Remove&quot;,&quot;id&quot;:9}">Remove</button></div>
+<button type="button" data-msg="{&quot;type&quot;:&quot;Reset&quot;}" class="danger">Reset</button>
+11 1 0
+2 3

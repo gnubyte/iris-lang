@@ -1,0 +1,32 @@
+class Billing:
+    name: str
+    email: str
+    amount: float
+
+goal extract_billing(text: str, total: float) -> Billing:
+    """Extract the name and email address of the party billed by this invoice, and the invoice amount as a number."""
+    attempts = 3
+    check len(result.name) > 0, "name must not be empty"
+    check len(result.email.split("@")) == 2, "email must contain exactly one @"
+    check abs(result.amount - total) < 0.005, "amount must equal the expected total"
+
+def read_input(path: str) -> str uses fs:
+    return fs.read(path).unwrap_or("")
+
+def main() uses env, fs, llm:
+    args = env.args()
+    text = read_input(args[0])
+    match float(args[1]):
+        case Ok(total):
+            match extract_billing(text.strip(), total):
+                case Ok(b):
+                    print(json.dumps(b))
+                    exit(0)
+                case Err(e):
+                    print("unmet " + e.msg)
+                    exit(1)
+        case Err(e):
+            print("unmet total is not a number")
+            exit(1)
+
+main()

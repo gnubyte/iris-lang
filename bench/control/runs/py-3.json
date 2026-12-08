@@ -1,0 +1,156 @@
+{
+ "word_freq": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 4,
+  "tier": "basic"
+ },
+ "top_k": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 3,
+  "tier": "basic"
+ },
+ "parse_kv": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 6,
+  "tier": "basic"
+ },
+ "median": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 5,
+  "tier": "basic"
+ },
+ "rle": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 4,
+  "tier": "basic"
+ },
+ "roman": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 6,
+  "tier": "basic"
+ },
+ "balanced": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 5,
+  "tier": "basic"
+ },
+ "invoice_total": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 3,
+  "tier": "basic"
+ },
+ "with_discount": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 4,
+  "tier": "basic"
+ },
+ "evaluate": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 3,
+  "tier": "basic"
+ },
+ "merge_intervals": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 4,
+  "tier": "basic"
+ },
+ "matrix_mul": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 3,
+  "tier": "basic"
+ },
+ "calc": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 16,
+  "tier": "hard"
+ },
+ "topo_sort": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 11,
+  "tier": "hard"
+ },
+ "apply_ops": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 13,
+  "tier": "hard"
+ },
+ "parse_csv_line": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 14,
+  "tier": "hard"
+ },
+ "days_between": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 18,
+  "tier": "hard"
+ },
+ "wrap": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 11,
+  "tier": "hard"
+ },
+ "shortest_path": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 11,
+  "tier": "hard"
+ },
+ "format_table": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 7,
+  "tier": "hard"
+ },
+ "lru_trace": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 7,
+  "tier": "hard"
+ },
+ "region_stats": {
+  "passed": true,
+  "lenient": true,
+  "detail": [],
+  "total": 6,
+  "tier": "hard"
+ }
+}

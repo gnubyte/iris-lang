@@ -1,0 +1,15 @@
+def region_stats(sales: list[Sale]) -> dict[str, Stats]:
+    sums: dict[str, float] = {}
+    unit_counts: dict[str, int] = {}
+    for s in sales:
+        sums[s.region] = sums.get(s.region, 0.0) + s.amount
+        unit_counts[s.region] = unit_counts.get(s.region, 0) + s.units
+    out: dict[str, Stats] = {}
+    for r in sums:
+        total = sums[r]
+        u = unit_counts[r]
+        avg = 0.0
+        if u != 0:
+            avg = round(total / float(u), 2)
+        out[r] = Stats(round(total, 2), u, avg)
+    return out

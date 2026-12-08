@@ -1,0 +1,35 @@
+# Generic classes used from another module (tests/run/generics.iris).
+
+class Queue[T]:
+    """First in, first out."""
+    items: list[T] = []
+
+    def put(mut self, x: T):
+        self.items.append(x)
+
+    def take(mut self) -> T?:
+        if not self.items:
+            return None
+        return self.items.pop(0)
+
+    def size(self) -> int:
+        return len(self.items)
+
+enum Either[L, R]:
+    Left(value: L)
+    Right(value: R)
+
+    def is_right(self) -> bool:
+        match self:
+            case Left(_):
+                return False
+            case Right(_):
+                return True
+
+def drain[T](mut q: Queue[T]) -> list[T]:
+    out: list[T] = []
+    while q.size() > 0:
+        x = q.take()
+        if x is not None:
+            out.append(x)
+    return out

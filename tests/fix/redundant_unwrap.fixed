@@ -1,0 +1,36 @@
+# Unwrapping a value that is no longer optional: after `if v is None: return ...` the compiler
+# already knows `v` is there, so `.unwrap_or(0)`, `.unwrap()`, `.is_some()` have nothing to do.
+# `iris fix` must turn this file into valid Iris by itself.
+
+class Point:
+    x: int
+
+def label(ages: dict[str, int], name: str) -> str:
+    v = ages.get(name)
+    if v is None:
+        return "unknown"
+    age = v
+    if True and not False:
+        return f"{name}: {age + v}"
+    return name
+
+def total(xs: list[int]) -> int:
+    n = len(xs)
+    return n + sum(xs)
+
+def first(points: list[Point]) -> int:
+    p = points[0]
+    return p.x
+
+def parsed(text: str) -> int:
+    r = int(text)
+    if r.is_ok():
+        return r.unwrap_or(-1)
+    return 0
+
+def present(ages: dict[str, int], name: str) -> bool:
+    v = ages.get(name)
+    return v.is_some()
+
+def main():
+    print(label({"ada": 36}, "ada"), label({}, "bob"), total([1, 2]), first([Point(5)]), parsed("7"), parsed("x"), present({"a": 1}, "a"))

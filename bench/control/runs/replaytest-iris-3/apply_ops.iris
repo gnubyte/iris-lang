@@ -1,0 +1,24 @@
+def apply_ops(stock: dict[str, int], ops: list[Op]) -> Result[dict[str, int]]:
+    out: dict[str, int] = {}
+    for k in stock:
+        out[k] = stock[k]
+    for op in ops:
+        match op:
+            case Add(sku, qty):
+                out[sku] = out.get(sku, 0) + qty
+            case Remove(sku, qty):
+                have = out.get(sku, 0)
+                if sku not in out or have < qty:
+                    return Err("not enough " + sku)
+                if have == qty:
+                    out.pop(sku)
+                else:
+                    out[sku] = have - qty
+            case Rename(old, new):
+                if old not in out:
+                    return Err("missing " + old)
+                if new in out:
+                    return Err("already exists " + new)
+                out[new] = out[old]
+                out.pop(old)
+    return out

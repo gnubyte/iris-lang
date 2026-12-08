@@ -1,0 +1,95 @@
+# Core language smoke test.
+class Point:
+    x: float
+    y: float = 0.0
+
+    def norm(self) -> float:
+        return math.sqrt(self.x * self.x + self.y * self.y)
+
+    def shift(mut self, dx: float, dy: float):
+        self.x += dx
+        self.y += dy
+
+enum Shape:
+    Circle(r: float)
+    Rect(w: float, h: float)
+    Empty
+
+def area(s: Shape) -> float:
+    match s:
+        case Circle(r):
+            return math.pi * r * r
+        case Rect(w, h):
+            return w * h
+        case Empty:
+            return 0.0
+
+def fib(n: int) -> int:
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+def parse_port(text: str) -> Result[int]:
+    n = int(text)?
+    if n < 1 or n > 65535:
+        return Err(f"port out of range: {n}")
+    return n
+
+def add_item(mut items: list[int], x: int):
+    items.append(x)
+
+def first_even(xs: list[int]) -> int?:
+    for x in xs:
+        if x % 2 == 0:
+            return x
+    return None
+
+p = Point(3.0, 4.0)
+print(p, p.norm())
+q = p
+q.shift(1.0, 1.0)
+print(p, q)
+
+print(area(Shape.Circle(1.0)) > 3.14, area(Rect(2.0, 3.0)), area(Shape.Empty))
+print(fib(20))
+
+xs = [3, 1, 2]
+add_item(xs, 10)
+print(xs, sorted(xs), sum(xs), max(xs), len(xs))
+print([x * x for x in xs if x > 1])
+d = {"a": 1, "b": 2}
+d["c"] = 3
+for k, v in d.items():
+    print(k, v)
+print(d.get("zz"), d.get("a"), d.get("zz", 0))
+
+print(parse_port("8080"), parse_port("99999"), parse_port("abc"))
+match parse_port("443"):
+    case Ok(n):
+        print("ok", n)
+    case Err(e):
+        print("err", e.msg)
+
+e = first_even([1, 3, 4, 5])
+if e is not None:
+    print("even", e + 1)
+print(first_even([1, 3]) or -1)
+
+name = "world"
+print(f"hello {name!r} {3.14159:.2f} {42:>6} {1234567:,}")
+print("a,b,c".split(","), " pad ".strip(), "x".join(["1", "2"]), "Hello"[1:3], "Hello"[::-1])
+t = (1, "two", 3.0)
+a, b, c = t
+print(a, b, c, t[1])
+total = 0
+for i in range(1, 11):
+    total += i
+print(total, 7 // 2, -7 // 2, 7 % 3, -7 % 3, 2 ** 10, 7 / 2)
+words = ["pear", "fig", "banana"]
+print(sorted(words, key=len), sorted(words, key=lambda w: w[-1], reverse=True))
+grid = [[0, 0], [0, 0]]
+grid[1][0] = 5
+print(grid)
+s = {1, 2, 3} | {3, 4}
+print(len(s), 4 in s, 9 not in s)
+print(1 < 2 < 3, 1 < 3 < 2, True and not False)
